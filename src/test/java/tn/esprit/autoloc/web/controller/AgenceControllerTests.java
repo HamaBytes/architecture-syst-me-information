@@ -8,7 +8,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.service.IAgenceEmployeService;
 import tn.esprit.autoloc.service.IAgenceService;
+import tn.esprit.autoloc.service.IAgenceSimulation;
 
 import java.util.List;
 
@@ -27,6 +29,12 @@ class AgenceControllerTests {
 
     @MockitoBean
     private IAgenceService agenceService;
+
+    @MockitoBean
+    private IAgenceSimulation agenceSimulation;
+
+    @MockitoBean
+    private IAgenceEmployeService agenceEmployeService;
 
     @Test
     void listAgenciesReturnsJson() throws Exception {
@@ -76,7 +84,9 @@ class AgenceControllerTests {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.message").value("Agence introuvable avec l'identifiant 99"))
-                .andExpect(jsonPath("$.horodatage").exists());
+                .andExpect(jsonPath("$.error").value("Not Found"))
+                .andExpect(jsonPath("$.path").value("/agences/99"))
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
@@ -137,7 +147,7 @@ class AgenceControllerTests {
         agence.setNom("Agence Sfax");
         agence.setTelephone("72000000");
         when(agenceService.findById(3L)).thenReturn(agence);
-        when(agenceService.simuler(agence, 2, VehiculeOffre.WEEKEND))
+        when(agenceSimulation.simuler(agence, 2, VehiculeOffre.WEEKEND))
                 .thenReturn("Agence 3 | Agence Sfax | 72000000\nTotal des tarifs (2 jours, WEEKEND) : 160.00");
 
         mockMvc.perform(get("/agences/3/simuler")

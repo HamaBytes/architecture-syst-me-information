@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.domain.Employee;
+import tn.esprit.autoloc.domain.RoleEmployee;
 import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.io.RapportSimulation;
@@ -11,6 +13,7 @@ import tn.esprit.autoloc.io.RapportSimulationFactory;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +32,7 @@ class AgenceServiceTests {
     private IAgenceRepository agenceRepository;
     private IVehiculeRepository vehiculeRepository;
     private IVehiculeService vehiculeService;
+    private IEmployeeService employeeService;
     private RapportSimulationFactory rapportFactory;
     private AgenceServiceImpl service;
 
@@ -37,9 +41,10 @@ class AgenceServiceTests {
         agenceRepository = mock(IAgenceRepository.class);
         vehiculeRepository = mock(IVehiculeRepository.class);
         vehiculeService = mock(IVehiculeService.class);
+        employeeService = mock(IEmployeeService.class);
         rapportFactory = mock(RapportSimulationFactory.class);
         service = new AgenceServiceImpl(
-                agenceRepository, vehiculeRepository, vehiculeService, rapportFactory);
+                agenceRepository, vehiculeRepository, vehiculeService, employeeService, rapportFactory);
     }
 
     @Test
@@ -93,16 +98,20 @@ class AgenceServiceTests {
 
     @Test
     void deleteAgencyDetachesItsVehiclesBeforeDeletingIt() {
+        Agence agence = validAgence();
         Vehicule vehicule = new Vehicule();
-        vehicule.setAgence(validAgence());
-        when(agenceRepository.existsById(4L)).thenReturn(true);
+        vehicule.setAgence(agence);
+        Employee employe = employe("Ali");
+        agence.addEmploye(employe);
+        when(agenceRepository.findById(4L)).thenReturn(Optional.of(agence));
         when(vehiculeRepository.findByAgence_IdAgence(4L)).thenReturn(List.of(vehicule));
 
         service.deleteById(4L);
 
         assertNull(vehicule.getAgence());
+        assertNull(employe.getAgence());
         verify(vehiculeRepository).saveAll(List.of(vehicule));
-        verify(agenceRepository).deleteById(4L);
+        verify(agenceRepository).delete(agence);
     }
 
     @Test
@@ -133,6 +142,47 @@ class AgenceServiceTests {
     void simulerRejectsNonPositiveDuration() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.simuler(validAgence(), 0, VehiculeOffre.STANDARD));
+    }
+
+    @Test
+    void ajouterEmployesUpdatesAgencyInsertsEmployeesAndSetsHeadcount() {
+        Agence current = validAgence();
+        current.setIdAgence(4L);
+        Agence changes = validAgence();
+        Employee first = employe("Ali");
+        Employee second = employe("Sana");
+        changes.setEmployes(new ArrayList<>(List.of(first, second)));
+        when(agenceRepository.findById(4L)).thenReturn(Optional.of(current));
+        when(agenceRepository.save(current)).thenReturn(current);
+
+        Agence result = service.ajouterEmployes(4L, changes);
+
+        assertEquals(2, result.getEffectif());
+        assertSame(current, first.getAgence());
+        assertSame(current, second.getAgence());
+        verify(employeeService).create(first);
+        verify(employeeService).create(second);
+    }
+
+    @Test
+    void ajouterEmployesPropagatesInvalidEmployeeErrorSoTransactionRollsBack() {
+        Agence current = validAgence();
+        Agence changes = validAgence();
+        Employee invalide = employe(null);
+        changes.setEmployes(new ArrayList<>(List.of(invalide)));
+        when(agenceRepository.findById(4L)).thenReturn(Optional.of(current));
+        when(agenceRepository.save(current)).thenReturn(current);
+        when(employeeService.create(invalide)).thenThrow(new IllegalArgumentException("Employee invalide"));
+
+        assertThrows(IllegalArgumentException.class, () -> service.ajouterEmployes(4L, changes));
+    }
+
+    private static Employee employe(String nom) {
+        Employee employe = new Employee();
+        employe.setNom(nom);
+        employe.setPrenom("Test");
+        employe.setRole(RoleEmployee.AGENT);
+        return employe;
     }
 
     private static Agence validAgence() {

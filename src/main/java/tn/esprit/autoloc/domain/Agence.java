@@ -28,6 +28,10 @@ public class Agence {
     @Column(nullable = false, length = 20)
     private String telephone;
 
+    // Chap. 9 Q11 : nombre d'employés de l'agence
+    @Column
+    private Integer effectif;
+
 
     @OneToMany(mappedBy = "agence", cascade = CascadeType.PERSIST, fetch = FetchType.EAGER)
     @JsonIgnoreProperties({"agence", "reservations", "equipments"})
@@ -36,4 +40,16 @@ public class Agence {
     @OneToMany(mappedBy = "agence", fetch = FetchType.LAZY)
     @JsonIgnoreProperties("agence")
     private List<Employee> employes = new ArrayList<>();
+
+    // Chap. 9 Q10 : méthodes qui symétrisent la relation Agence/Employee.
+    // Employee est le côté propriétaire (clé id_agence) : on met à jour les deux côtés.
+    public void addEmploye(Employee employe) {
+        employes.add(employe);
+        employe.setAgence(this);
+    }
+
+    public void removeEmploye(Employee employe) {
+        employes.remove(employe);
+        employe.setAgence(null);
+    }
 }
