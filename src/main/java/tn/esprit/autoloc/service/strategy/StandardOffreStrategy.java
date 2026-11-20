@@ -3,7 +3,7 @@ package tn.esprit.autoloc.service.strategy;
 import org.springframework.stereotype.Component;
 import tn.esprit.autoloc.domain.Vehicule;
 
-@Component("STANDARD")
+@Component("standard")
 public class StandardOffreStrategy implements OffreStrategy {
     @Override
     public double calculer(Vehicule vehicule, int nombreJours) {

@@ -37,12 +37,12 @@ class VehiculeServiceTests {
         vehiculeRepository = mock(IVehiculeRepository.class);
         agenceRepository = mock(IAgenceRepository.class);
         equipmentRepository = mock(IEquipmentRepository.class);
-        // Même Map que celle construite par Spring à partir des @Component("NOM")
+        // Même Map que celle construite par Spring à partir des @Component("nom")
         service = new VehiculeServiceImpl(
                 vehiculeRepository,
-                Map.of("STANDARD", new StandardOffreStrategy(),
-                        "WEEKEND", new WeekendOffreStrategy(),
-                        "LONGUE_DUREE", new LongueDureeOffreStrategy()),
+                Map.of("standard", new StandardOffreStrategy(),
+                        "weekend", new WeekendOffreStrategy(),
+                        "longueDuree", new LongueDureeOffreStrategy()),
                 agenceRepository,
                 equipmentRepository);
     }
@@ -69,8 +69,9 @@ class VehiculeServiceTests {
 
     @Test
     void calculTarifRejectsInvalidDayCount() {
+        Vehicule vehicule = vehicule(100);
         assertThrows(IllegalArgumentException.class,
-                () -> service.calculTarif(vehicule(100), 0, VehiculeOffre.STANDARD));
+                () -> service.calculTarif(vehicule, 0, VehiculeOffre.STANDARD));
     }
 
     @Test

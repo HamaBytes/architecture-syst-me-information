@@ -22,8 +22,8 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
     private final IEquipmentRepository equipmentRepository;
 
     /**
-     * Spring injecte toutes les stratégies déclarées @Component("NOM") dans la Map,
-     * indexées par le nom du bean (= nom de l'offre) : ajouter une offre ne modifie pas ce service (OCP).
+     * Spring injecte toutes les stratégies déclarées @Component("nom") dans la Map,
+     * indexées par le nom du bean (= VehiculeOffre#getBeanName()) : ajouter une offre ne modifie pas ce service (OCP).
      */
     public VehiculeServiceImpl(
             IVehiculeRepository repository,
@@ -80,7 +80,7 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
         if (offre == null) {
             throw new IllegalArgumentException("L'offre est obligatoire.");
         }
-        OffreStrategy strategy = strategies.get(offre.name());
+        OffreStrategy strategy = strategies.get(offre.getBeanName());
         if (strategy == null) {
             throw new IllegalArgumentException("Aucune stratégie n'est définie pour l'offre " + offre + ".");
         }

@@ -140,8 +140,9 @@ class AgenceServiceTests {
 
     @Test
     void simulerRejectsNonPositiveDuration() {
+        Agence agence = validAgence();
         assertThrows(IllegalArgumentException.class,
-                () -> service.simuler(validAgence(), 0, VehiculeOffre.STANDARD));
+                () -> service.simuler(agence, 0, VehiculeOffre.STANDARD));
     }
 
     @Test

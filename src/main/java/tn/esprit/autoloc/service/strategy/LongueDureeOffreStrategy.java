@@ -3,7 +3,7 @@ package tn.esprit.autoloc.service.strategy;
 import org.springframework.stereotype.Component;
 import tn.esprit.autoloc.domain.Vehicule;
 
-@Component("LONGUE_DUREE")
+@Component("longueDuree")
 public class LongueDureeOffreStrategy implements OffreStrategy {
     private static final double TAUX_LONGUE_DUREE = 0.75;          // -25 %
     private static final double SEUIL_REMISE_SUPPLEMENTAIRE = 2000;
