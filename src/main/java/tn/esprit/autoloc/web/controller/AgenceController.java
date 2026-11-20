@@ -20,6 +20,7 @@ import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.service.IAgenceEmployeService;
 import tn.esprit.autoloc.service.IAgenceService;
 import tn.esprit.autoloc.service.IAgenceSimulation;
+import tn.esprit.autoloc.web.dto.AgenceRequest;
 
 import java.util.List;
 
@@ -58,8 +59,8 @@ public class AgenceController {
     @Operation(summary = "Ajouter une agence", description = "Crée une agence sans identifiant fourni.")
     @ApiResponse(responseCode = "201", description = "Agence créée")
     @ApiResponse(responseCode = "400", description = "Agence invalide")
-    public ResponseEntity<Agence> create(@RequestBody Agence agence) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(agenceService.create(agence));
+    public ResponseEntity<Agence> create(@RequestBody AgenceRequest agence) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(agenceService.create(agence.toEntity()));
     }
 
     @PutMapping("/{id}")
@@ -67,8 +68,8 @@ public class AgenceController {
     @ApiResponse(responseCode = "200", description = "Agence modifiée")
     @ApiResponse(responseCode = "400", description = "Agence invalide")
     @ApiResponse(responseCode = "404", description = "Agence introuvable")
-    public Agence update(@PathVariable Long id, @RequestBody Agence agence) {
-        return agenceService.update(id, agence);
+    public Agence update(@PathVariable Long id, @RequestBody AgenceRequest agence) {
+        return agenceService.update(id, agence.toEntity());
     }
 
     @DeleteMapping("/{id}")
@@ -96,7 +97,7 @@ public class AgenceController {
     @ApiResponse(responseCode = "200", description = "Agence et employés enregistrés")
     @ApiResponse(responseCode = "400", description = "Agence ou employé invalide : rien n'est enregistré")
     @ApiResponse(responseCode = "404", description = "Agence introuvable")
-    public Agence ajouterEmployes(@PathVariable Long id, @RequestBody Agence agence) {
-        return agenceEmployeService.ajouterEmployes(id, agence);
+    public Agence ajouterEmployes(@PathVariable Long id, @RequestBody AgenceRequest agence) {
+        return agenceEmployeService.ajouterEmployes(id, agence.toEntity());
     }
 }
