@@ -157,4 +157,40 @@ class AgenceControllerTests {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(org.hamcrest.Matchers.containsString("160.00")));
     }
+
+    @Test
+    void addEmployeesMapsRequestBodyToAgencyWithEmployees() throws Exception {
+        Agence saved = new Agence();
+        saved.setIdAgence(3L);
+        saved.setNom("Agence Sfax");
+        saved.setEffectif(2);
+        org.mockito.ArgumentCaptor<Agence> captor = org.mockito.ArgumentCaptor.forClass(Agence.class);
+        when(agenceEmployeService.ajouterEmployes(org.mockito.ArgumentMatchers.eq(3L), captor.capture()))
+                .thenReturn(saved);
+
+        mockMvc.perform(put("/agences/3/employes")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "nom": "Agence Sfax",
+                                  "ville": "Sfax",
+                                  "adresse": "2 avenue de Sfax",
+                                  "telephone": "72000000",
+                                  "employes": [
+                                    { "nom": "Ben Ali", "prenom": "Sami", "role": "AGENT" },
+                                    { "nom": "Trabelsi", "prenom": "Ines", "role": "MANAGER" }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.effectif").value(2));
+
+        Agence received = captor.getValue();
+        org.junit.jupiter.api.Assertions.assertAll(
+                () -> org.junit.jupiter.api.Assertions.assertEquals("Agence Sfax", received.getNom()),
+                () -> org.junit.jupiter.api.Assertions.assertEquals(2, received.getEmployes().size()),
+                () -> org.junit.jupiter.api.Assertions.assertEquals(
+                        tn.esprit.autoloc.domain.RoleEmployee.MANAGER, received.getEmployes().get(1).getRole())
+        );
+    }
 }
