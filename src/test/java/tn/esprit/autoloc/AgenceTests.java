@@ -1,5 +1,6 @@
 package tn.esprit.autoloc;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,8 +18,9 @@ import tn.esprit.autoloc.repository.IAgenceRepository;
 import java.math.BigDecimal;
 import java.util.List;
 
+@Disabled("Ancien atelier (séance 2 / Chap3) : tests du repository sur la base réelle")
 @SpringBootTest
-public class AgenceTests {
+class AgenceTests {
     @Autowired
     private AgenceRepositoryMock basicAgenceRepository;
 
@@ -26,22 +28,22 @@ public class AgenceTests {
     private IAgenceRepository fullAgenceRepository;
 
     @Test
-    public void basicAddAgence() {
+    void basicAddAgence() {
         addAgence(basicAgenceRepository);
     }
 
     @Test
-    public void fullAddAgence() {
+    void fullAddAgence() {
         addAgence(fullAgenceRepository);
     }
 
     @Test
-    public void basicLoadAgence() {
+    void basicLoadAgence() {
         loadAgence(basicAgenceRepository, "CrudRepository (basic)");
     }
 
     @Test
-    public void fullLoadAgence() {
+    void fullLoadAgence() {
         loadAgence(fullAgenceRepository, "JpaRepository (full)");
     }
 

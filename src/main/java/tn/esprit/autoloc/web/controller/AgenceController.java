@@ -3,7 +3,6 @@ package tn.esprit.autoloc.web.controller;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -49,41 +48,33 @@ public class AgenceController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Consulter une agence", description = "Retourne une agence à partir de son identifiant.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Agence trouvée"),
-            @ApiResponse(responseCode = "404", description = "Agence introuvable")
-    })
+    @ApiResponse(responseCode = "200", description = "Agence trouvée")
+    @ApiResponse(responseCode = "404", description = "Agence introuvable")
     public Agence findById(@Parameter(description = "Identifiant") @PathVariable Long id) {
         return agenceService.findById(id);
     }
 
     @PostMapping
     @Operation(summary = "Ajouter une agence", description = "Crée une agence sans identifiant fourni.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Agence créée"),
-            @ApiResponse(responseCode = "400", description = "Agence invalide")
-    })
+    @ApiResponse(responseCode = "201", description = "Agence créée")
+    @ApiResponse(responseCode = "400", description = "Agence invalide")
     public ResponseEntity<Agence> create(@RequestBody Agence agence) {
         return ResponseEntity.status(HttpStatus.CREATED).body(agenceService.create(agence));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Modifier une agence", description = "Met à jour les informations de l'agence.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Agence modifiée"),
-            @ApiResponse(responseCode = "400", description = "Agence invalide"),
-            @ApiResponse(responseCode = "404", description = "Agence introuvable")
-    })
+    @ApiResponse(responseCode = "200", description = "Agence modifiée")
+    @ApiResponse(responseCode = "400", description = "Agence invalide")
+    @ApiResponse(responseCode = "404", description = "Agence introuvable")
     public Agence update(@PathVariable Long id, @RequestBody Agence agence) {
         return agenceService.update(id, agence);
     }
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Supprimer une agence", description = "Supprime l'agence après désaffectation de ses véhicules.")
-    @ApiResponses({
-            @ApiResponse(responseCode = "204", description = "Agence supprimée"),
-            @ApiResponse(responseCode = "404", description = "Agence introuvable")
-    })
+    @ApiResponse(responseCode = "204", description = "Agence supprimée")
+    @ApiResponse(responseCode = "404", description = "Agence introuvable")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         agenceService.deleteById(id);
         return ResponseEntity.noContent().build();
@@ -102,11 +93,9 @@ public class AgenceController {
     @PutMapping("/{id}/employes")
     @Operation(summary = "Mettre à jour une agence et lui ajouter des employés",
             description = "Met à jour l'agence, insère les employés imbriqués puis met à jour l'effectif (transactionnel).")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Agence et employés enregistrés"),
-            @ApiResponse(responseCode = "400", description = "Agence ou employé invalide : rien n'est enregistré"),
-            @ApiResponse(responseCode = "404", description = "Agence introuvable")
-    })
+    @ApiResponse(responseCode = "200", description = "Agence et employés enregistrés")
+    @ApiResponse(responseCode = "400", description = "Agence ou employé invalide : rien n'est enregistré")
+    @ApiResponse(responseCode = "404", description = "Agence introuvable")
     public Agence ajouterEmployes(@PathVariable Long id, @RequestBody Agence agence) {
         return agenceEmployeService.ajouterEmployes(id, agence);
     }
