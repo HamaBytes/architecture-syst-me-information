@@ -18,6 +18,10 @@ import tn.esprit.autoloc.repository.IAgenceRepository;
 import java.math.BigDecimal;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 @Disabled("Ancien atelier (séance 2 / Chap3) : tests du repository sur la base réelle")
 @SpringBootTest
 class AgenceTests {
@@ -29,22 +33,36 @@ class AgenceTests {
 
     @Test
     void basicAddAgence() {
-        addAgence(basicAgenceRepository);
+        Agence saved = addAgence(basicAgenceRepository);
+
+        assertNotNull(saved.getIdAgence());
+        assertEquals(2, saved.getVehicules().size());
     }
 
     @Test
     void fullAddAgence() {
-        addAgence(fullAgenceRepository);
+        Agence saved = addAgence(fullAgenceRepository);
+
+        assertNotNull(saved.getIdAgence());
+        assertEquals(2, saved.getVehicules().size());
     }
 
     @Test
     void basicLoadAgence() {
-        loadAgence(basicAgenceRepository, "CrudRepository (basic)");
+        Agence saved = addAgence(basicAgenceRepository);
+
+        String report = loadAgence(basicAgenceRepository, "CrudRepository (basic)");
+
+        assertTrue(report.contains(saved.getIdAgence() + " | " + saved.getNom()));
     }
 
     @Test
     void fullLoadAgence() {
-        loadAgence(fullAgenceRepository, "JpaRepository (full)");
+        Agence saved = addAgence(fullAgenceRepository);
+
+        String report = loadAgence(fullAgenceRepository, "JpaRepository (full)");
+
+        assertTrue(report.contains(saved.getIdAgence() + " | " + saved.getNom()));
     }
 
 
@@ -56,14 +74,21 @@ class AgenceTests {
 
         agences.forEach(agence -> System.out.println(
                 agence.getIdAgence() + " | " + agence.getNom() + " | " + agence.getVille()));
+
+        for (int i = 1; i < agences.size(); i++) {
+            assertTrue(agences.get(i - 1).getIdAgence() > agences.get(i).getIdAgence());
+        }
     }
 
     @Test
     void loadPagedAgences() {
         Pageable pageable = PageRequest.of(0, 5, Sort.by(Sort.Direction.DESC, "idAgence"));
         Page<Agence> page;
+        long lus = 0;
         do {
             page = fullAgenceRepository.findAll(pageable);
+            assertTrue(page.getContent().size() <= 5);
+            lus += page.getNumberOfElements();
 
             System.out.println("Total pages : " + page.getTotalPages());
             System.out.println("Current page : " + page.getNumber());
@@ -72,9 +97,11 @@ class AgenceTests {
 
             pageable = page.nextPageable();
         } while (page.hasNext());
+
+        assertEquals(fullAgenceRepository.count(), lus);
     }
 
-    private void addAgence(CrudRepository<Agence, Long> repository) {
+    private Agence addAgence(CrudRepository<Agence, Long> repository) {
         int suffix = (int) System.currentTimeMillis();
 
         Agence agence = new Agence();
@@ -104,10 +131,10 @@ class AgenceTests {
         agence.getVehicules().add(v1);
         agence.getVehicules().add(v2);
 
-        repository.save(agence);
+        return repository.save(agence);
     }
 
-    private void loadAgence(CrudRepository<Agence, Long> repository, String repositoryType) {
+    private String loadAgence(CrudRepository<Agence, Long> repository, String repositoryType) {
         Iterable<Agence> agences = repository.findAll();
         StringBuilder sb = new StringBuilder();
         sb.append("\nRepository : ").append(repositoryType);
@@ -119,6 +146,7 @@ class AgenceTests {
             }
         }
         System.out.println(sb);
+        return sb.toString();
     }
 
 }
