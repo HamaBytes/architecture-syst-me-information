@@ -2,34 +2,39 @@ package tn.esprit.autoloc.service;
 
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.autoloc.Utils;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.domain.Employee;
 import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.io.RapportSimulationFactory;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 @Primary
-public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implements IAgenceService {
-    private final IAgenceRepository agenceRepository;
+public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
+        implements IAgenceService, IAgenceSimulation, IAgenceEmployeService {
     private final IVehiculeRepository vehiculeRepository;
     private final IVehiculeService vehiculeService;
+    private final IEmployeeService employeeService;
     private final RapportSimulationFactory rapportFactory;
 
     public AgenceServiceImpl(
             IAgenceRepository agenceRepository,
             IVehiculeRepository vehiculeRepository,
             IVehiculeService vehiculeService,
+            IEmployeeService employeeService,
             RapportSimulationFactory rapportFactory) {
         super(agenceRepository);
-        this.agenceRepository = agenceRepository;
         this.vehiculeRepository = vehiculeRepository;
         this.vehiculeService = vehiculeService;
+        this.employeeService = employeeService;
         this.rapportFactory = rapportFactory;
     }
 
@@ -60,15 +65,19 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
                 && Utils.isNotEmpty(agence.getTelephone());
     }
 
+    /**
+     * Désaffecte les véhicules et les employés avant de supprimer l'agence
+     * (pas de suppression en cascade côté agence). Atomique grâce à @Transactional.
+     */
     @Override
+    @Transactional
     public void deleteById(Long id) {
-        if (!agenceRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Agence", id);
-        }
+        Agence agence = findById(id);
         List<Vehicule> vehicules = vehiculeRepository.findByAgence_IdAgence(id);
         vehicules.forEach(vehicule -> vehicule.setAgence(null));
         vehiculeRepository.saveAll(vehicules);
-        agenceRepository.deleteById(id);
+        new ArrayList<>(agence.getEmployes()).forEach(agence::removeEmploye);
+        repository.delete(agence);
     }
 
     @Override
@@ -95,5 +104,24 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
 
         return rapportFactory.creer()
                 .generer(agence, nombreJours, offre, total);
+    }
+
+    /**
+     * Atelier Chap. 9 (questions 12 à 17) : met à jour l'agence, insère les nouveaux employés
+     * via leur service puis met à jour l'effectif. @Transactional garantit qu'un employé
+     * invalide annule toute l'opération (aucune incohérence en base).
+     */
+    @Override
+    @Transactional
+    public Agence ajouterEmployes(Long id, Agence agence) {
+        Agence existante = update(id, agence);
+        if (agence.getEmployes() != null) {
+            for (Employee employe : agence.getEmployes()) {
+                existante.addEmploye(employe);
+                employeeService.create(employe);
+            }
+        }
+        existante.setEffectif(existante.getEmployes().size());
+        return existante;
     }
 }

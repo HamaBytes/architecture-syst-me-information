@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.service.IAgenceEmployeService;
 import tn.esprit.autoloc.service.IAgenceService;
+import tn.esprit.autoloc.service.IAgenceSimulation;
 
 import java.util.List;
 
@@ -27,9 +29,16 @@ import java.util.List;
 @Tag(name = "Agences", description = "Gestion des agences de location")
 public class AgenceController {
     private final IAgenceService agenceService;
+    private final IAgenceSimulation agenceSimulation;
+    private final IAgenceEmployeService agenceEmployeService;
 
-    public AgenceController(IAgenceService agenceService) {
+    // ISP / DIP : le contrôleur dépend de trois abstractions ciblées, pas d'une implémentation.
+    public AgenceController(IAgenceService agenceService,
+                            IAgenceSimulation agenceSimulation,
+                            IAgenceEmployeService agenceEmployeService) {
         this.agenceService = agenceService;
+        this.agenceSimulation = agenceSimulation;
+        this.agenceEmployeService = agenceEmployeService;
     }
 
     @GetMapping
@@ -87,7 +96,18 @@ public class AgenceController {
             @Parameter(description = "Nombre de jours de location") @RequestParam int nombreJours,
             @Parameter(description = "Type d'offre") @RequestParam VehiculeOffre offre) {
         Agence agence = agenceService.findById(id);
-        return agenceService.simuler(agence, nombreJours, offre);
+        return agenceSimulation.simuler(agence, nombreJours, offre);
     }
 
+    @PutMapping("/{id}/employes")
+    @Operation(summary = "Mettre à jour une agence et lui ajouter des employés",
+            description = "Met à jour l'agence, insère les employés imbriqués puis met à jour l'effectif (transactionnel).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Agence et employés enregistrés"),
+            @ApiResponse(responseCode = "400", description = "Agence ou employé invalide : rien n'est enregistré"),
+            @ApiResponse(responseCode = "404", description = "Agence introuvable")
+    })
+    public Agence ajouterEmployes(@PathVariable Long id, @RequestBody Agence agence) {
+        return agenceEmployeService.ajouterEmployes(id, agence);
+    }
 }

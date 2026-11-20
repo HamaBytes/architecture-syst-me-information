@@ -1,21 +1,39 @@
 package tn.esprit.autoloc.service;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tn.esprit.autoloc.Utils;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
+import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.domain.Equipment;
 import tn.esprit.autoloc.domain.Vehicule;
+import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.repository.IEquipmentRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
-import tn.esprit.autoloc.service.strategy.OffreStrategyFactory;
+import tn.esprit.autoloc.service.strategy.OffreStrategy;
+
+import java.util.Map;
 
 @Service
 public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> implements IVehiculeService {
-    private final OffreStrategyFactory offreStrategyFactory;
+    private final Map<String, OffreStrategy> strategies;
+    private final IAgenceRepository agenceRepository;
+    private final IEquipmentRepository equipmentRepository;
 
+    /**
+     * Spring injecte toutes les stratégies déclarées @Component("NOM") dans la Map,
+     * indexées par le nom du bean (= nom de l'offre) : ajouter une offre ne modifie pas ce service (OCP).
+     */
     public VehiculeServiceImpl(
             IVehiculeRepository repository,
-            OffreStrategyFactory offreStrategyFactory) {
+            Map<String, OffreStrategy> strategies,
+            IAgenceRepository agenceRepository,
+            IEquipmentRepository equipmentRepository) {
         super(repository);
-        this.offreStrategyFactory = offreStrategyFactory;
+        this.strategies = strategies;
+        this.agenceRepository = agenceRepository;
+        this.equipmentRepository = equipmentRepository;
     }
 
     @Override
@@ -62,6 +80,44 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
         if (offre == null) {
             throw new IllegalArgumentException("L'offre est obligatoire.");
         }
-        return offreStrategyFactory.getStrategy(offre).calculer(vehicule, nombreJours);
+        OffreStrategy strategy = strategies.get(offre.name());
+        if (strategy == null) {
+            throw new IllegalArgumentException("Aucune stratégie n'est définie pour l'offre " + offre + ".");
+        }
+        return strategy.calculer(vehicule, nombreJours);
+    }
+
+    /**
+     * Chap. 9 Q1 : le véhicule est propriétaire de la relation (il porte la clé id_agence).
+     * Dans une transaction, il suffit de mettre l'agence à null : Hibernate fait la mise à jour.
+     */
+    @Override
+    @Transactional
+    public void desaffecterAgence(Long idVehicule) {
+        findById(idVehicule).setAgence(null);
+    }
+
+    /** Chap. 9 Q4 : affectation faite sur le côté propriétaire (Vehicule). */
+    @Override
+    @Transactional
+    public Vehicule affecterAgence(Long idVehicule, Long idAgence) {
+        Vehicule vehicule = findById(idVehicule);
+        Agence agence = agenceRepository.findById(idAgence)
+                .orElseThrow(() -> new ResourceNotFoundException("Agence", idAgence));
+        vehicule.setAgence(agence);
+        return vehicule;
+    }
+
+    /** Chap. 9 Q6 : ManyToMany dont Vehicule est propriétaire (il déclare la table de jointure). */
+    @Override
+    @Transactional
+    public Vehicule affecterEquipement(Long idVehicule, Long idEquipment) {
+        Vehicule vehicule = findById(idVehicule);
+        Equipment equipment = equipmentRepository.findById(idEquipment)
+                .orElseThrow(() -> new ResourceNotFoundException("Equipment", idEquipment));
+        if (!vehicule.getEquipments().contains(equipment)) {
+            vehicule.getEquipments().add(equipment);
+        }
+        return vehicule;
     }
 }

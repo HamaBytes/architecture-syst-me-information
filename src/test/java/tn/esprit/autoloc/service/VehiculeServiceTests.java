@@ -4,30 +4,47 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Vehicule;
+import tn.esprit.autoloc.domain.Agence;
+import tn.esprit.autoloc.domain.Equipment;
+import tn.esprit.autoloc.exception.ResourceNotFoundException;
+import tn.esprit.autoloc.repository.IAgenceRepository;
+import tn.esprit.autoloc.repository.IEquipmentRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
 import tn.esprit.autoloc.service.strategy.LongueDureeOffreStrategy;
-import tn.esprit.autoloc.service.strategy.OffreStrategyFactory;
 import tn.esprit.autoloc.service.strategy.StandardOffreStrategy;
 import tn.esprit.autoloc.service.strategy.WeekendOffreStrategy;
 
 import java.math.BigDecimal;
-import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class VehiculeServiceTests {
     private VehiculeServiceImpl service;
+    private IVehiculeRepository vehiculeRepository;
+    private IAgenceRepository agenceRepository;
+    private IEquipmentRepository equipmentRepository;
 
     @BeforeEach
     void setUp() {
+        vehiculeRepository = mock(IVehiculeRepository.class);
+        agenceRepository = mock(IAgenceRepository.class);
+        equipmentRepository = mock(IEquipmentRepository.class);
+        // Même Map que celle construite par Spring à partir des @Component("NOM")
         service = new VehiculeServiceImpl(
-                mock(IVehiculeRepository.class),
-                new OffreStrategyFactory(List.of(
-                        new StandardOffreStrategy(),
-                        new WeekendOffreStrategy(),
-                        new LongueDureeOffreStrategy())));
+                vehiculeRepository,
+                Map.of("STANDARD", new StandardOffreStrategy(),
+                        "WEEKEND", new WeekendOffreStrategy(),
+                        "LONGUE_DUREE", new LongueDureeOffreStrategy()),
+                agenceRepository,
+                equipmentRepository);
     }
 
     @Test
@@ -54,6 +71,45 @@ class VehiculeServiceTests {
     void calculTarifRejectsInvalidDayCount() {
         assertThrows(IllegalArgumentException.class,
                 () -> service.calculTarif(vehicule(100), 0, VehiculeOffre.STANDARD));
+    }
+
+    @Test
+    void desaffecterAgenceKeepsVehicleWithoutParent() {
+        Vehicule vehicule = vehicule(100);
+        vehicule.setAgence(new Agence());
+        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule));
+
+        service.desaffecterAgence(1L);
+
+        assertNull(vehicule.getAgence());
+    }
+
+    @Test
+    void affecterAgenceSetsAgencyOnOwningSide() {
+        Vehicule vehicule = vehicule(100);
+        Agence agence = new Agence();
+        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule));
+        when(agenceRepository.findById(2L)).thenReturn(Optional.of(agence));
+
+        assertSame(agence, service.affecterAgence(1L, 2L).getAgence());
+    }
+
+    @Test
+    void affecterAgenceRejectsUnknownAgency() {
+        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule(100)));
+        when(agenceRepository.findById(9L)).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.affecterAgence(1L, 9L));
+    }
+
+    @Test
+    void affecterEquipementAddsEquipmentToVehicle() {
+        Vehicule vehicule = vehicule(100);
+        Equipment gps = new Equipment();
+        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule));
+        when(equipmentRepository.findById(3L)).thenReturn(Optional.of(gps));
+
+        assertTrue(service.affecterEquipement(1L, 3L).getEquipments().contains(gps));
     }
 
     private static Vehicule vehicule(double tarifJournalier) {
