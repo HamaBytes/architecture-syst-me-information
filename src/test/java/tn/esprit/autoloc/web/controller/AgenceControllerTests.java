@@ -3,6 +3,7 @@ package tn.esprit.autoloc.web.controller;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tn.esprit.autoloc.domain.Agence;
@@ -11,6 +12,14 @@ import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.service.IAgenceEmployeService;
 import tn.esprit.autoloc.service.IAgenceService;
 import tn.esprit.autoloc.service.IAgenceSimulation;
+import tn.esprit.autoloc.service.IClientService;
+import tn.esprit.autoloc.service.IContratService;
+import tn.esprit.autoloc.service.IVehiculeService;
+import tn.esprit.autoloc.web.mapper.AgenceMapperImpl;
+import tn.esprit.autoloc.web.mapper.EmployeeMapperImpl;
+import tn.esprit.autoloc.web.mapper.EquipmentMapperImpl;
+import tn.esprit.autoloc.web.mapper.ReferenceMapper;
+import tn.esprit.autoloc.web.mapper.VehiculeMapperImpl;
 
 import java.util.List;
 
@@ -23,6 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AgenceController.class)
+@Import({AgenceMapperImpl.class, EmployeeMapperImpl.class, VehiculeMapperImpl.class,
+        EquipmentMapperImpl.class, ReferenceMapper.class})
 class AgenceControllerTests {
     @Autowired
     private MockMvc mockMvc;
@@ -35,6 +46,16 @@ class AgenceControllerTests {
 
     @MockitoBean
     private IAgenceEmployeService agenceEmployeService;
+
+    // Dépendances de ReferenceMapper (résolution des identifiants reçus dans les DTO)
+    @MockitoBean
+    private IVehiculeService vehiculeService;
+
+    @MockitoBean
+    private IClientService clientService;
+
+    @MockitoBean
+    private IContratService contratService;
 
     @Test
     void listAgenciesReturnsJson() throws Exception {
@@ -192,5 +213,46 @@ class AgenceControllerTests {
                 () -> org.junit.jupiter.api.Assertions.assertEquals(
                         tn.esprit.autoloc.domain.RoleEmployee.MANAGER, received.getEmployes().get(1).getRole())
         );
+    }
+
+    @Test
+    void createAgencyWithInvalidFieldsReturnsValidationMessages() throws Exception {
+        mockMvc.perform(post("/agences")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "nom": "",
+                                  "ville": "Sfax",
+                                  "adresse": "2 avenue de Sfax",
+                                  "telephone": "abc"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("Bad Request"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString(
+                        "nom : Le nom de l'agence est obligatoire.")))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("telephone : ")));
+
+        org.mockito.Mockito.verifyNoInteractions(agenceService);
+    }
+
+    @Test
+    void addEmployeesRejectsInvalidNestedEmployee() throws Exception {
+        mockMvc.perform(put("/agences/3/employes")
+                        .contentType("application/json")
+                        .content("""
+                                {
+                                  "nom": "Agence Sfax",
+                                  "ville": "Sfax",
+                                  "adresse": "2 avenue de Sfax",
+                                  "telephone": "72000000",
+                                  "employes": [ { "nom": "", "prenom": "Ines", "role": null } ]
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("employes[0].role")));
+
+        org.mockito.Mockito.verifyNoInteractions(agenceEmployeService);
     }
 }

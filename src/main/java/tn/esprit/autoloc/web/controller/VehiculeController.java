@@ -9,16 +9,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tn.esprit.autoloc.domain.Vehicule;
 import tn.esprit.autoloc.service.IVehiculeService;
+import tn.esprit.autoloc.web.dto.VehiculeDto;
+import tn.esprit.autoloc.web.mapper.VehiculeMapper;
 
 @RestController
 @RequestMapping("/vehicules")
 @Tag(name = "Vehicules")
-public class VehiculeController extends GenericCrudController<Vehicule> {
+public class VehiculeController extends GenericCrudController<Vehicule, VehiculeDto> {
     private final IVehiculeService vehiculeService;
+    private final VehiculeMapper vehiculeMapper;
 
-    public VehiculeController(IVehiculeService service) {
-        super(service);
+    public VehiculeController(IVehiculeService service, VehiculeMapper mapper) {
+        super(service, mapper);
         this.vehiculeService = service;
+        this.vehiculeMapper = mapper;
     }
 
     @PutMapping("/{id}/desaffecter-agence")
@@ -31,13 +35,13 @@ public class VehiculeController extends GenericCrudController<Vehicule> {
 
     @PutMapping("/{idVehicule}/agences/{idAgence}")
     @Operation(summary = "Affecter une agence à un véhicule")
-    public Vehicule affecterAgence(@PathVariable Long idVehicule, @PathVariable Long idAgence) {
-        return vehiculeService.affecterAgence(idVehicule, idAgence);
+    public VehiculeDto affecterAgence(@PathVariable Long idVehicule, @PathVariable Long idAgence) {
+        return vehiculeMapper.toDto(vehiculeService.affecterAgence(idVehicule, idAgence));
     }
 
     @PutMapping("/{idVehicule}/equipments/{idEquipment}")
     @Operation(summary = "Affecter un équipement à un véhicule")
-    public Vehicule affecterEquipement(@PathVariable Long idVehicule, @PathVariable Long idEquipment) {
-        return vehiculeService.affecterEquipement(idVehicule, idEquipment);
+    public VehiculeDto affecterEquipement(@PathVariable Long idVehicule, @PathVariable Long idEquipment) {
+        return vehiculeMapper.toDto(vehiculeService.affecterEquipement(idVehicule, idEquipment));
     }
 }
