@@ -106,4 +106,18 @@ public class AgenceController {
     public AgenceDto ajouterEmployes(@PathVariable Long id, @Valid @RequestBody AgenceDto agence) {
         return agenceMapper.toDto(agenceEmployeService.ajouterEmployes(id, agenceMapper.toEntity(agence)));
     }
+
+    // GET /api/agences/adresse?adresse=Tunis
+    @GetMapping("/adresse")
+    @Operation(summary = "Rechercher les agences par une partie de l'adresse")
+    public List<AgenceDto> findByAdresse(@RequestParam String adresse) {
+        return agenceMapper.toDtoList(agenceService.findByAdresse(adresse));
+    }
+
+    @PostMapping("/FindByNom")
+    @Operation(summary = "Simuler le coût des véhicules d'une agence")
+    public AgenceDto simuler(@RequestParam String nom) {
+        return agenceMapper.toDto(agenceService.findByNom(nom));
+
+    }
 }

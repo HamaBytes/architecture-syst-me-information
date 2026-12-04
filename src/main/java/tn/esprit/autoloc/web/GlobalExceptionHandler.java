@@ -8,23 +8,19 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import jakarta.servlet.http.HttpServletRequest;
+import tn.esprit.autoloc.exception.MultiChoicesException;
 import tn.esprit.autoloc.exception.ResourceNotFoundException;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    private final Clock clock = Clock.systemDefaultZone();
-
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFound(
             ResourceNotFoundException ex,
             HttpServletRequest request) {
 
         ErrorResponse error = new ErrorResponse(
-                LocalDateTime.now(clock),
                 HttpStatus.NOT_FOUND.value(),
                 "Not Found",
                 ex.getMessage(),
@@ -32,6 +28,22 @@ public class GlobalExceptionHandler {
         );
 
         return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+    }
+
+    // Plusieurs ressources correspondent au critère (ex. findByNom) : 409 au lieu de 500.
+    @ExceptionHandler(MultiChoicesException.class)
+    public ResponseEntity<ErrorResponse> handleMultiChoices(
+            MultiChoicesException ex,
+            HttpServletRequest request) {
+
+        ErrorResponse error = new ErrorResponse(
+                HttpStatus.MULTIPLE_CHOICES.value(),
+                "MULTIPLE_CHOICES",
+                ex.getMessage(),
+                request.getRequestURI()
+        );
+
+        return new ResponseEntity<>(error, HttpStatus.MULTIPLE_CHOICES);
     }
 
     // Ajout : les services lèvent IllegalArgumentException pour une donnée invalide
@@ -72,7 +84,6 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ErrorResponse> badRequest(String message, HttpServletRequest request) {
         ErrorResponse error = new ErrorResponse(
-                LocalDateTime.now(clock),
                 HttpStatus.BAD_REQUEST.value(),
                 "Bad Request",
                 message,
@@ -88,7 +99,6 @@ public class GlobalExceptionHandler {
             HttpServletRequest request) {
 
         ErrorResponse error = new ErrorResponse(
-                LocalDateTime.now(clock),
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "Internal Server Error",
                 "Une erreur interne est survenue.",

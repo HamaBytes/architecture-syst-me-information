@@ -13,6 +13,8 @@ import tn.esprit.autoloc.repository.IEquipmentRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
 import tn.esprit.autoloc.service.strategy.OffreStrategy;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -119,5 +121,22 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
             vehicule.getEquipments().add(equipment);
         }
         return vehicule;
+    }
+
+    @Override
+    public List<Vehicule> findByTarifMin(BigDecimal tarif) {
+        return ((IVehiculeRepository) repository)
+                .findByTarifJournalierGreaterThanEqualOrderByTarifJournalierDesc(tarif);
+    }
+
+    @Override
+    public Vehicule findByImmatriculation(String immatriculation) {
+        return ((IVehiculeRepository) repository).findByImmatriculation(immatriculation)
+                .orElseThrow(() -> new ResourceNotFoundException("Vehicule", "l'immatriculation ", immatriculation));
+    }
+
+    @Override
+    public List<Vehicule> findByEffectifAgenceMin(Integer effectif) {
+        return ((IVehiculeRepository) repository).findByEffectifAgenceMin(effectif);
     }
 }

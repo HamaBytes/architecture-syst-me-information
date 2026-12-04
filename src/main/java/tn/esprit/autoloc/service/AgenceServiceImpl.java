@@ -8,6 +8,8 @@ import tn.esprit.autoloc.calcul.VehiculeOffre;
 import tn.esprit.autoloc.domain.Agence;
 import tn.esprit.autoloc.domain.Employee;
 import tn.esprit.autoloc.domain.Vehicule;
+import tn.esprit.autoloc.exception.MultiChoicesException;
+import tn.esprit.autoloc.exception.ResourceNotFoundException;
 import tn.esprit.autoloc.io.RapportSimulationFactory;
 import tn.esprit.autoloc.repository.IAgenceRepository;
 import tn.esprit.autoloc.repository.IVehiculeRepository;
@@ -83,6 +85,25 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
     public boolean hasVehicules(Long id) {
         findById(id);
         return vehiculeRepository.existsByAgence_IdAgence(id);
+    }
+    private IAgenceRepository getAgenceRepository() {
+        return (IAgenceRepository) repository;
+    }
+    @Override
+    public Agence findByNom(String nom) {
+         var list = getAgenceRepository().findAllByNom(nom);
+         if(list.isEmpty()) {
+             throw new ResourceNotFoundException(getEntityName(),"nom",nom);
+         }
+         if(list.size() > 1) {
+             throw new MultiChoicesException(getEntityName(), "nom", nom);
+         }
+         return list.get(0);
+    }
+
+    @Override
+    public List<Agence> findByAdresse(String adresse) {
+        return getAgenceRepository().findByAdresseContaining(adresse);
     }
 
     @Override
