@@ -55,7 +55,7 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
         target.setTarifJournalier(source.getTarifJournalier());
         target.setStatut(source.getStatut());
         target.setAgence(source.getAgence());
-        target.setEquipments(source.getEquipments());
+        // Les équipements ne sont pas écrasés : ils s'affectent avec affecterEquipement (Chap. 9).
     }
 
     @Override
