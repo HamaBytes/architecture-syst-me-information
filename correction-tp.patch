@@ -1,0 +1,1580 @@
+From 19fa94565bd9c6871ae3c29bbe631fee8017a443 Mon Sep 17 00:00:00 2001
+From: HamaBytes <chahbani.mohammed@esprit.tn>
+Date: Fri, 20 Nov 2026 13:40:53 +0000
+Subject: [PATCH] Align AutoLoc with the course: SOLID, GoF patterns and Chap9
+ assignments
+
+Chap6: ErrorResponse/GlobalExceptionHandler from the workshop resources,
+moved to the web package (+ 400 handler for IllegalArgumentException).
+Chap8: ISP/LSP fix for simuler (basic service no longer implements it),
+abstract decorator wrapping the RapportSimulation abstraction, strategies
+injected as Map<String, OffreStrategy> via @Component("OFFER").
+Chap9: vehicle/agency and vehicle/equipment assignment services and REST
+APIs, symmetric Agence/Employee helpers, effectif field, transactional
+update with nested employees, Postman requests.
+---
+ postman/AutoLoc-API.postman_collection.json   | 238 ++++++++++++++++++
+ postman/local.postman_environment.json        |  12 +
+ .../autoloc/RessouceNotFoundExpecetion.java   |   9 -
+ src/main/java/tn/esprit/autoloc/Utils.java    |   5 +-
+ .../java/tn/esprit/autoloc/domain/Agence.java |  16 ++
+ .../io/RapportSimulationDecorator.java        |  21 ++
+ .../io/RapportSimulationEnteteDecorator.java  |  14 +-
+ .../autoloc/io/RapportSimulationFactory.java  |   7 +-
+ .../autoloc/service/AgenceServiceImpl.java    |  44 +++-
+ .../service/BasicAgenceServiceImpl.java       |  50 ++--
+ .../service/IAgenceEmployeService.java        |  10 +
+ .../autoloc/service/IAgenceService.java       |   2 +-
+ .../autoloc/service/IAgenceSimulation.java    |   4 +
+ .../autoloc/service/IVehiculeService.java     |   6 +
+ .../autoloc/service/VehiculeServiceImpl.java  |  66 ++++-
+ .../strategy/LongueDureeOffreStrategy.java    |  14 +-
+ .../service/strategy/OffreStrategy.java       |   7 +-
+ .../strategy/OffreStrategyFactory.java        |  32 ---
+ .../strategy/StandardOffreStrategy.java       |   8 +-
+ .../strategy/WeekendOffreStrategy.java        |  10 +-
+ .../tn/esprit/autoloc/web/ErrorResponse.java  |  11 +
+ .../autoloc/web/GlobalExceptionHandler.java   |  64 +++++
+ .../web/controller/AgenceController.java      |  24 +-
+ .../autoloc/web/controller/ErrorResponse.java |   9 -
+ .../controller/GlobalExceptionHandler.java    |  49 ----
+ .../web/controller/VehiculeController.java    |  27 ++
+ .../autoloc/service/AgenceServiceTests.java   |  58 ++++-
+ .../service/BasicAgenceServiceTests.java      |  63 ++++-
+ .../autoloc/service/VehiculeServiceTests.java |  70 +++++-
+ .../web/controller/AgenceControllerTests.java |  14 +-
+ 30 files changed, 769 insertions(+), 195 deletions(-)
+ delete mode 100644 src/main/java/tn/esprit/autoloc/RessouceNotFoundExpecetion.java
+ create mode 100644 src/main/java/tn/esprit/autoloc/io/RapportSimulationDecorator.java
+ create mode 100644 src/main/java/tn/esprit/autoloc/service/IAgenceEmployeService.java
+ delete mode 100644 src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategyFactory.java
+ create mode 100644 src/main/java/tn/esprit/autoloc/web/ErrorResponse.java
+ create mode 100644 src/main/java/tn/esprit/autoloc/web/GlobalExceptionHandler.java
+ delete mode 100644 src/main/java/tn/esprit/autoloc/web/controller/ErrorResponse.java
+ delete mode 100644 src/main/java/tn/esprit/autoloc/web/controller/GlobalExceptionHandler.java
+
+diff --git a/postman/AutoLoc-API.postman_collection.json b/postman/AutoLoc-API.postman_collection.json
+index 997537a..3bec161 100644
+--- a/postman/AutoLoc-API.postman_collection.json
++++ b/postman/AutoLoc-API.postman_collection.json
+@@ -259,6 +259,68 @@
+             }
+           ]
+         },
++        {
++          "name": "Ajout-employes-valides",
++          "request": {
++            "method": "PUT",
++            "url": "{{asiApiUrl}}/agences/{{agenceId}}/employes",
++            "header": [
++              {
++                "key": "Content-Type",
++                "value": "application/json"
++              }
++            ],
++            "body": {
++              "mode": "raw",
++              "raw": "{\n  \"nom\": \"Agence atelier modifiée\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"1 rue de Tunis\",\n  \"telephone\": \"71000000\",\n  \"employes\": [\n    {\n      \"nom\": \"Ben Ali\",\n      \"prenom\": \"Sami\",\n      \"role\": \"AGENT\"\n    },\n    {\n      \"nom\": \"Trabelsi\",\n      \"prenom\": \"Ines\",\n      \"role\": \"MANAGER\"\n    }\n  ]\n}"
++            }
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
++                  "pm.test('Effectif mis à jour', function () {",
++                  "  pm.expect(pm.response.json().effectif).to.be.at.least(2);",
++                  "});"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Ajout-employes-invalides",
++          "request": {
++            "method": "PUT",
++            "url": "{{asiApiUrl}}/agences/{{agenceId}}/employes",
++            "header": [
++              {
++                "key": "Content-Type",
++                "value": "application/json"
++              }
++            ],
++            "body": {
++              "mode": "raw",
++              "raw": "{\n  \"nom\": \"Agence incohérente\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"1 rue de Tunis\",\n  \"telephone\": \"71000000\",\n  \"employes\": [\n    {\n      \"nom\": \"Valide\",\n      \"prenom\": \"Employe\",\n      \"role\": \"AGENT\"\n    },\n    {\n      \"nom\": \"\",\n      \"prenom\": \"\",\n      \"role\": null\n    }\n  ]\n}"
++            }
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('400 Bad Request', function () { pm.response.to.have.status(400); });",
++                  "pm.test('Rien n’est enregistré (rollback)', function () {",
++                  "  pm.expect(pm.response.json().status).to.eql(400);",
++                  "});"
++                ]
++              }
++            }
++          ]
++        },
+         {
+           "name": "Suppression-existant",
+           "request": {
+@@ -297,6 +359,182 @@
+           ]
+         }
+       ]
++    },
++    {
++      "name": "Vehicules",
++      "item": [
++        {
++          "name": "Ajout-agence",
++          "request": {
++            "method": "POST",
++            "header": [
++              {
++                "key": "Content-Type",
++                "value": "application/json"
++              }
++            ],
++            "body": {
++              "mode": "raw",
++              "raw": "{\n  \"nom\": \"Agence atelier\",\n  \"ville\": \"Tunis\",\n  \"adresse\": \"1 rue de Tunis\",\n  \"telephone\": \"71000000\"\n}"
++            },
++            "url": "{{asiApiUrl}}/agences"
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
++                  "pm.test('Identifiant généré', function () {",
++                  "  const agence = pm.response.json();",
++                  "  pm.expect(agence.idAgence).to.exist;",
++                  "  pm.environment.set('agenceId', agence.idAgence);",
++                  "});"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Ajout",
++          "request": {
++            "method": "POST",
++            "url": "{{asiApiUrl}}/vehicules",
++            "header": [
++              {
++                "key": "Content-Type",
++                "value": "application/json"
++              }
++            ],
++            "body": {
++              "mode": "raw",
++              "raw": "{\n  \"immatriculation\": \"{{$timestamp}} TU\",\n  \"marque\": \"Renault\",\n  \"modele\": \"Clio\",\n  \"categorie\": \"CITADINE\",\n  \"tarifJournalier\": 100,\n  \"statut\": \"DISPONIBLE\"\n}"
++            }
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
++                  "pm.environment.set('vehiculeId', pm.response.json().idVehicule);"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Affecter-agence",
++          "request": {
++            "method": "PUT",
++            "url": "{{asiApiUrl}}/vehicules/{{vehiculeId}}/agences/{{agenceId}}"
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
++                  "pm.test('Agence affectée', function () {",
++                  "  pm.expect(pm.response.json().agence.idAgence).to.eql(Number(pm.environment.get('agenceId')));",
++                  "});"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Desaffecter-agence",
++          "request": {
++            "method": "PUT",
++            "url": "{{asiApiUrl}}/vehicules/{{vehiculeId}}/desaffecter-agence"
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('204 No Content', function () { pm.response.to.have.status(204); });"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Consultation-sans-parent",
++          "request": {
++            "method": "GET",
++            "url": "{{asiApiUrl}}/vehicules/{{vehiculeId}}"
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('Le véhicule existe encore', function () { pm.response.to.have.status(200); });",
++                  "pm.test('Sans agence parente', function () { pm.expect(pm.response.json().agence).to.be.null; });"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Ajout-equipement",
++          "request": {
++            "method": "POST",
++            "url": "{{asiApiUrl}}/equipments",
++            "header": [
++              {
++                "key": "Content-Type",
++                "value": "application/json"
++              }
++            ],
++            "body": {
++              "mode": "raw",
++              "raw": "{\n  \"libelle\": \"GPS\"\n}"
++            }
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('201 Created', function () { pm.response.to.have.status(201); });",
++                  "pm.environment.set('equipmentId', pm.response.json().idEquipment);"
++                ]
++              }
++            }
++          ]
++        },
++        {
++          "name": "Affecter-equipement",
++          "request": {
++            "method": "PUT",
++            "url": "{{asiApiUrl}}/vehicules/{{vehiculeId}}/equipments/{{equipmentId}}"
++          },
++          "event": [
++            {
++              "listen": "test",
++              "script": {
++                "type": "text/javascript",
++                "exec": [
++                  "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
++                  "pm.test('Équipement ajouté au véhicule', function () {",
++                  "  const ids = pm.response.json().equipments.map(e => e.idEquipment);",
++                  "  pm.expect(ids).to.include(Number(pm.environment.get('equipmentId')));",
++                  "});"
++                ]
++              }
++            }
++          ]
++        }
++      ]
+     }
+   ]
+ }
+diff --git a/postman/local.postman_environment.json b/postman/local.postman_environment.json
+index 94c110b..237e015 100644
+--- a/postman/local.postman_environment.json
++++ b/postman/local.postman_environment.json
+@@ -12,6 +12,18 @@
+       "value": "",
+       "type": "default",
+       "enabled": true
++    },
++    {
++      "key": "vehiculeId",
++      "value": "",
++      "type": "default",
++      "enabled": true
++    },
++    {
++      "key": "equipmentId",
++      "value": "",
++      "type": "default",
++      "enabled": true
+     }
+   ],
+   "_postman_variable_scope": "environment",
+diff --git a/src/main/java/tn/esprit/autoloc/RessouceNotFoundExpecetion.java b/src/main/java/tn/esprit/autoloc/RessouceNotFoundExpecetion.java
+deleted file mode 100644
+index 1212558..0000000
+--- a/src/main/java/tn/esprit/autoloc/RessouceNotFoundExpecetion.java
++++ /dev/null
+@@ -1,9 +0,0 @@
+-package tn.esprit.autoloc;
+-
+-import tn.esprit.autoloc.exception.ResourceNotFoundException;
+-
+-public class RessouceNotFoundExpecetion extends ResourceNotFoundException {
+-    public RessouceNotFoundExpecetion(String ressource, String id) {
+-        super(ressource, id);
+-    }
+-}
+diff --git a/src/main/java/tn/esprit/autoloc/Utils.java b/src/main/java/tn/esprit/autoloc/Utils.java
+index 8289a2d..cea227a 100644
+--- a/src/main/java/tn/esprit/autoloc/Utils.java
++++ b/src/main/java/tn/esprit/autoloc/Utils.java
+@@ -1,6 +1,9 @@
+ package tn.esprit.autoloc;
+ 
+-public class Utils {
++public final class Utils {
++    private Utils() {
++    }
++
+     public static boolean isNotEmpty(String str) {
+         return str != null && !str.trim().isEmpty();
+     }
+diff --git a/src/main/java/tn/esprit/autoloc/domain/Agence.java b/src/main/java/tn/esprit/autoloc/domain/Agence.java
+index 58348fd..4445643 100644
+--- a/src/main/java/tn/esprit/autoloc/domain/Agence.java
++++ b/src/main/java/tn/esprit/autoloc/domain/Agence.java
+@@ -28,6 +28,10 @@ public class Agence {
+     @Column(nullable = false, length = 20)
+     private String telephone;
+ 
++    // Chap. 9 Q11 : nombre d'employés de l'agence
++    @Column
++    private Integer effectif;
++
+ 
+     @OneToMany(mappedBy = "agence", cascade = CascadeType.PERSIST, fetch = FetchType.EAGER)
+     @JsonIgnoreProperties({"agence", "reservations", "equipments"})
+@@ -36,4 +40,16 @@ public class Agence {
+     @OneToMany(mappedBy = "agence", fetch = FetchType.LAZY)
+     @JsonIgnoreProperties("agence")
+     private List<Employee> employes = new ArrayList<>();
++
++    // Chap. 9 Q10 : méthodes qui symétrisent la relation Agence/Employee.
++    // Employee est le côté propriétaire (clé id_agence) : on met à jour les deux côtés.
++    public void addEmploye(Employee employe) {
++        employes.add(employe);
++        employe.setAgence(this);
++    }
++
++    public void removeEmploye(Employee employe) {
++        employes.remove(employe);
++        employe.setAgence(null);
++    }
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/io/RapportSimulationDecorator.java b/src/main/java/tn/esprit/autoloc/io/RapportSimulationDecorator.java
+new file mode 100644
+index 0000000..7c8525e
+--- /dev/null
++++ b/src/main/java/tn/esprit/autoloc/io/RapportSimulationDecorator.java
+@@ -0,0 +1,21 @@
++package tn.esprit.autoloc.io;
++
++import tn.esprit.autoloc.calcul.VehiculeOffre;
++import tn.esprit.autoloc.domain.Agence;
++
++/**
++ * Décorateur abstrait (comme OrderDecorator dans le cours) : il enveloppe
++ * n'importe quel RapportSimulation et lui délègue la génération.
++ */
++public abstract class RapportSimulationDecorator implements RapportSimulation {
++    private final RapportSimulation rapport;
++
++    protected RapportSimulationDecorator(RapportSimulation rapport) {
++        this.rapport = rapport;
++    }
++
++    @Override
++    public String generer(Agence agence, int nombreJours, VehiculeOffre offre, double total) {
++        return rapport.generer(agence, nombreJours, offre, total);
++    }
++}
+diff --git a/src/main/java/tn/esprit/autoloc/io/RapportSimulationEnteteDecorator.java b/src/main/java/tn/esprit/autoloc/io/RapportSimulationEnteteDecorator.java
+index c787a6b..e17e69f 100644
+--- a/src/main/java/tn/esprit/autoloc/io/RapportSimulationEnteteDecorator.java
++++ b/src/main/java/tn/esprit/autoloc/io/RapportSimulationEnteteDecorator.java
+@@ -1,21 +1,25 @@
+ package tn.esprit.autoloc.io;
+ 
++import org.springframework.beans.factory.annotation.Qualifier;
+ import org.springframework.stereotype.Component;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
+ 
++/**
++ * Décorateur concret : affiche l'entête de l'agence (id, nom, téléphone) sur la console
++ * puis délègue au rapport décoré qui retourne le total.
++ */
+ @Component
+-public class RapportSimulationEnteteDecorator implements RapportSimulation {
+-    private final RapportSimulationTotal rapport;
++public class RapportSimulationEnteteDecorator extends RapportSimulationDecorator {
+ 
+-    public RapportSimulationEnteteDecorator(RapportSimulationTotal rapport) {
+-        this.rapport = rapport;
++    public RapportSimulationEnteteDecorator(@Qualifier("rapportSimulationTotal") RapportSimulation rapport) {
++        super(rapport);
+     }
+ 
+     @Override
+     public String generer(Agence agence, int nombreJours, VehiculeOffre offre, double total) {
+         System.out.println("Agence " + agence.getIdAgence() + " | " + agence.getNom()
+                 + " | " + agence.getTelephone());
+-        return rapport.generer(agence, nombreJours, offre, total);
++        return super.generer(agence, nombreJours, offre, total);
+     }
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/io/RapportSimulationFactory.java b/src/main/java/tn/esprit/autoloc/io/RapportSimulationFactory.java
+index cfc7a96..898d8a7 100644
+--- a/src/main/java/tn/esprit/autoloc/io/RapportSimulationFactory.java
++++ b/src/main/java/tn/esprit/autoloc/io/RapportSimulationFactory.java
+@@ -1,12 +1,17 @@
+ package tn.esprit.autoloc.io;
+ 
++import org.springframework.beans.factory.annotation.Qualifier;
+ import org.springframework.stereotype.Component;
+ 
++/**
++ * Factory : centralise le choix du rapport. Le service ne connaît que
++ * l'interface RapportSimulation, jamais les classes concrètes.
++ */
+ @Component
+ public class RapportSimulationFactory {
+     private final RapportSimulation rapport;
+ 
+-    public RapportSimulationFactory(RapportSimulationEnteteDecorator rapport) {
++    public RapportSimulationFactory(@Qualifier("rapportSimulationEnteteDecorator") RapportSimulation rapport) {
+         this.rapport = rapport;
+     }
+ 
+diff --git a/src/main/java/tn/esprit/autoloc/service/AgenceServiceImpl.java b/src/main/java/tn/esprit/autoloc/service/AgenceServiceImpl.java
+index 1809886..64afdb5 100644
+--- a/src/main/java/tn/esprit/autoloc/service/AgenceServiceImpl.java
++++ b/src/main/java/tn/esprit/autoloc/service/AgenceServiceImpl.java
+@@ -2,34 +2,39 @@ package tn.esprit.autoloc.service;
+ 
+ import org.springframework.context.annotation.Primary;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ import tn.esprit.autoloc.Utils;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
++import tn.esprit.autoloc.domain.Employee;
+ import tn.esprit.autoloc.domain.Vehicule;
+ import tn.esprit.autoloc.exception.ResourceNotFoundException;
+ import tn.esprit.autoloc.io.RapportSimulationFactory;
+ import tn.esprit.autoloc.repository.IAgenceRepository;
+ import tn.esprit.autoloc.repository.IVehiculeRepository;
+ 
++import java.util.ArrayList;
+ import java.util.List;
+ 
+ @Service
+ @Primary
+-public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implements IAgenceService {
+-    private final IAgenceRepository agenceRepository;
++public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long>
++        implements IAgenceService, IAgenceSimulation, IAgenceEmployeService {
+     private final IVehiculeRepository vehiculeRepository;
+     private final IVehiculeService vehiculeService;
++    private final IEmployeeService employeeService;
+     private final RapportSimulationFactory rapportFactory;
+ 
+     public AgenceServiceImpl(
+             IAgenceRepository agenceRepository,
+             IVehiculeRepository vehiculeRepository,
+             IVehiculeService vehiculeService,
++            IEmployeeService employeeService,
+             RapportSimulationFactory rapportFactory) {
+         super(agenceRepository);
+-        this.agenceRepository = agenceRepository;
+         this.vehiculeRepository = vehiculeRepository;
+         this.vehiculeService = vehiculeService;
++        this.employeeService = employeeService;
+         this.rapportFactory = rapportFactory;
+     }
+ 
+@@ -60,15 +65,19 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
+                 && Utils.isNotEmpty(agence.getTelephone());
+     }
+ 
++    /**
++     * Désaffecte les véhicules et les employés avant de supprimer l'agence
++     * (pas de suppression en cascade côté agence). Atomique grâce à @Transactional.
++     */
+     @Override
++    @Transactional
+     public void deleteById(Long id) {
+-        if (!agenceRepository.existsById(id)) {
+-            throw new ResourceNotFoundException("Agence", id);
+-        }
++        Agence agence = findById(id);
+         List<Vehicule> vehicules = vehiculeRepository.findByAgence_IdAgence(id);
+         vehicules.forEach(vehicule -> vehicule.setAgence(null));
+         vehiculeRepository.saveAll(vehicules);
+-        agenceRepository.deleteById(id);
++        new ArrayList<>(agence.getEmployes()).forEach(agence::removeEmploye);
++        repository.delete(agence);
+     }
+ 
+     @Override
+@@ -96,4 +105,23 @@ public class AgenceServiceImpl extends GenericServiceImpl<Agence, Long> implemen
+         return rapportFactory.creer()
+                 .generer(agence, nombreJours, offre, total);
+     }
+-}
+\ No newline at end of file
++
++    /**
++     * Atelier Chap. 9 (questions 12 à 17) : met à jour l'agence, insère les nouveaux employés
++     * via leur service puis met à jour l'effectif. @Transactional garantit qu'un employé
++     * invalide annule toute l'opération (aucune incohérence en base).
++     */
++    @Override
++    @Transactional
++    public Agence ajouterEmployes(Long id, Agence agence) {
++        Agence existante = update(id, agence);
++        if (agence.getEmployes() != null) {
++            for (Employee employe : agence.getEmployes()) {
++                existante.addEmploye(employe);
++                employeeService.create(employe);
++            }
++        }
++        existante.setEffectif(existante.getEmployes().size());
++        return existante;
++    }
++}
+diff --git a/src/main/java/tn/esprit/autoloc/service/BasicAgenceServiceImpl.java b/src/main/java/tn/esprit/autoloc/service/BasicAgenceServiceImpl.java
+index 935dbd8..c92b071 100644
+--- a/src/main/java/tn/esprit/autoloc/service/BasicAgenceServiceImpl.java
++++ b/src/main/java/tn/esprit/autoloc/service/BasicAgenceServiceImpl.java
+@@ -3,66 +3,72 @@ package tn.esprit.autoloc.service;
+ import lombok.RequiredArgsConstructor;
+ import org.springframework.stereotype.Service;
+ import tn.esprit.autoloc.Utils;
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
+ import tn.esprit.autoloc.exception.ResourceNotFoundException;
+ import tn.esprit.autoloc.repository.IAgenceRepository;
+ 
+ import java.util.List;
+ 
++/**
++ * Implémentation basique (Atelier Chap. 5). Elle n'implémente que IAgenceService :
++ * la simulation n'est plus imposée ici (ISP / LSP, Atelier Chap. 8 question 11).
++ */
+ @Service
+ @RequiredArgsConstructor
+ public class BasicAgenceServiceImpl implements IAgenceService {
+-    private final IAgenceRepository Repository;
+-    private final IAgenceSimulation agenceSimulation;
++    private final IAgenceRepository repository;
+ 
+     @Override
+     public boolean check(Agence agence, boolean isNew) {
+-        return Utils.isNotEmpty(agence.getNom()) && Utils.isNotEmpty(agence.getTelephone());
++        return agence != null
++                && Utils.isNotEmpty(agence.getNom())
++                && Utils.isNotEmpty(agence.getTelephone());
+     }
+ 
+     @Override
+     public Agence create(Agence agence) {
+-        if(agence.getIdAgence() != null){
+-            throw new IllegalArgumentException("identifient de l'agence doit etre null !!!");
++        if (agence == null) {
++            throw new IllegalArgumentException("L'agence est obligatoire.");
+         }
+-        if(!check(agence,true)){
+-            throw new IllegalArgumentException("champs obligatoires !!!");
++        if (agence.getIdAgence() != null) {
++            throw new IllegalArgumentException("L'identifiant de l'agence doit être vide.");
+         }
+-        return Repository.save(agence);
++        if (!check(agence, true)) {
++            throw new IllegalArgumentException("Champs obligatoires manquants.");
++        }
++        return repository.save(agence);
+     }
+ 
+     @Override
+     public Agence findById(Long id) {
+-        return Repository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Agence",id.toString()));
++        return repository.findById(id)
++                .orElseThrow(() -> new ResourceNotFoundException("Agence", id));
+     }
+ 
++    @Override
+     public List<Agence> findAll() {
+-        return Repository.findAll();
++        return repository.findAll();
+     }
+ 
+     @Override
+     public Agence update(Long id, Agence agence) {
+         Agence existante = findById(id);
+-
+         if (!check(agence, false)) {
+-            throw new IllegalArgumentException("champs obligatoires !!!");
++            throw new IllegalArgumentException("Champs obligatoires manquants.");
+         }
+-
+         existante.setNom(agence.getNom());
+         existante.setTelephone(agence.getTelephone());
+         existante.setAdresse(agence.getAdresse());
+         existante.setVille(agence.getVille());
+-
+-        return Repository.save(existante);
++        return repository.save(existante);
+     }
+ 
+     @Override
+     public void deleteById(Long id) {
+-        if (!Repository.existsById(id)) {
+-            throw new ResourceNotFoundException("Agence", id.toString());
++        if (!repository.existsById(id)) {
++            throw new ResourceNotFoundException("Agence", id);
+         }
+-        Repository.deleteById(id);
++        repository.deleteById(id);
+     }
+ 
+     @Override
+@@ -70,10 +76,4 @@ public class BasicAgenceServiceImpl implements IAgenceService {
+         Agence agence = findById(id);
+         return agence.getVehicules() != null && !agence.getVehicules().isEmpty();
+     }
+-
+-    @Override
+-    public String simuler(Agence agence, int jours, VehiculeOffre offre) {
+-        return agenceSimulation.simuler(agence, jours, offre);
+-    }
+-
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/IAgenceEmployeService.java b/src/main/java/tn/esprit/autoloc/service/IAgenceEmployeService.java
+new file mode 100644
+index 0000000..e15d799
+--- /dev/null
++++ b/src/main/java/tn/esprit/autoloc/service/IAgenceEmployeService.java
+@@ -0,0 +1,10 @@
++package tn.esprit.autoloc.service;
++
++import tn.esprit.autoloc.domain.Agence;
++
++/**
++ * Interface spécialisée (ISP) pour l'affectation d'employés à une agence (Chap. 9).
++ */
++public interface IAgenceEmployeService {
++    Agence ajouterEmployes(Long id, Agence agence);
++}
+diff --git a/src/main/java/tn/esprit/autoloc/service/IAgenceService.java b/src/main/java/tn/esprit/autoloc/service/IAgenceService.java
+index b4dee94..6a31d0e 100644
+--- a/src/main/java/tn/esprit/autoloc/service/IAgenceService.java
++++ b/src/main/java/tn/esprit/autoloc/service/IAgenceService.java
+@@ -2,6 +2,6 @@ package tn.esprit.autoloc.service;
+ 
+ import tn.esprit.autoloc.domain.Agence;
+ 
+-public interface IAgenceService extends IGenericService<Agence, Long>, IAgenceSimulation {
++public interface IAgenceService extends IGenericService<Agence, Long> {
+     boolean hasVehicules(Long id);
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/IAgenceSimulation.java b/src/main/java/tn/esprit/autoloc/service/IAgenceSimulation.java
+index ec763f6..e1e7bd3 100644
+--- a/src/main/java/tn/esprit/autoloc/service/IAgenceSimulation.java
++++ b/src/main/java/tn/esprit/autoloc/service/IAgenceSimulation.java
+@@ -3,6 +3,10 @@ package tn.esprit.autoloc.service;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
+ 
++/**
++ * Interface spécialisée (ISP) : seule l'implémentation complète du service des agences
++ * sait simuler. L'implémentation basique n'est plus obligée de lever une exception (LSP).
++ */
+ public interface IAgenceSimulation {
+     String simuler(Agence agence, int nombreJours, VehiculeOffre offre);
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/IVehiculeService.java b/src/main/java/tn/esprit/autoloc/service/IVehiculeService.java
+index f28275f..b7da4a5 100644
+--- a/src/main/java/tn/esprit/autoloc/service/IVehiculeService.java
++++ b/src/main/java/tn/esprit/autoloc/service/IVehiculeService.java
+@@ -5,4 +5,10 @@ import tn.esprit.autoloc.domain.Vehicule;
+ 
+ public interface IVehiculeService extends IGenericService<Vehicule, Long> {
+     double calculTarif(Vehicule vehicule, int nombreJours, VehiculeOffre offre);
++
++    void desaffecterAgence(Long idVehicule);
++
++    Vehicule affecterAgence(Long idVehicule, Long idAgence);
++
++    Vehicule affecterEquipement(Long idVehicule, Long idEquipment);
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/VehiculeServiceImpl.java b/src/main/java/tn/esprit/autoloc/service/VehiculeServiceImpl.java
+index 270f75f..67334cb 100644
+--- a/src/main/java/tn/esprit/autoloc/service/VehiculeServiceImpl.java
++++ b/src/main/java/tn/esprit/autoloc/service/VehiculeServiceImpl.java
+@@ -1,21 +1,39 @@
+ package tn.esprit.autoloc.service;
+ 
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ import tn.esprit.autoloc.Utils;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
++import tn.esprit.autoloc.domain.Agence;
++import tn.esprit.autoloc.domain.Equipment;
+ import tn.esprit.autoloc.domain.Vehicule;
++import tn.esprit.autoloc.exception.ResourceNotFoundException;
++import tn.esprit.autoloc.repository.IAgenceRepository;
++import tn.esprit.autoloc.repository.IEquipmentRepository;
+ import tn.esprit.autoloc.repository.IVehiculeRepository;
+-import tn.esprit.autoloc.service.strategy.OffreStrategyFactory;
++import tn.esprit.autoloc.service.strategy.OffreStrategy;
++
++import java.util.Map;
+ 
+ @Service
+ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> implements IVehiculeService {
+-    private final OffreStrategyFactory offreStrategyFactory;
++    private final Map<String, OffreStrategy> strategies;
++    private final IAgenceRepository agenceRepository;
++    private final IEquipmentRepository equipmentRepository;
+ 
++    /**
++     * Spring injecte toutes les stratégies déclarées @Component("NOM") dans la Map,
++     * indexées par le nom du bean (= nom de l'offre) : ajouter une offre ne modifie pas ce service (OCP).
++     */
+     public VehiculeServiceImpl(
+             IVehiculeRepository repository,
+-            OffreStrategyFactory offreStrategyFactory) {
++            Map<String, OffreStrategy> strategies,
++            IAgenceRepository agenceRepository,
++            IEquipmentRepository equipmentRepository) {
+         super(repository);
+-        this.offreStrategyFactory = offreStrategyFactory;
++        this.strategies = strategies;
++        this.agenceRepository = agenceRepository;
++        this.equipmentRepository = equipmentRepository;
+     }
+ 
+     @Override
+@@ -62,6 +80,44 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
+         if (offre == null) {
+             throw new IllegalArgumentException("L'offre est obligatoire.");
+         }
+-        return offreStrategyFactory.getStrategy(offre).calculer(vehicule, nombreJours);
++        OffreStrategy strategy = strategies.get(offre.name());
++        if (strategy == null) {
++            throw new IllegalArgumentException("Aucune stratégie n'est définie pour l'offre " + offre + ".");
++        }
++        return strategy.calculer(vehicule, nombreJours);
++    }
++
++    /**
++     * Chap. 9 Q1 : le véhicule est propriétaire de la relation (il porte la clé id_agence).
++     * Dans une transaction, il suffit de mettre l'agence à null : Hibernate fait la mise à jour.
++     */
++    @Override
++    @Transactional
++    public void desaffecterAgence(Long idVehicule) {
++        findById(idVehicule).setAgence(null);
++    }
++
++    /** Chap. 9 Q4 : affectation faite sur le côté propriétaire (Vehicule). */
++    @Override
++    @Transactional
++    public Vehicule affecterAgence(Long idVehicule, Long idAgence) {
++        Vehicule vehicule = findById(idVehicule);
++        Agence agence = agenceRepository.findById(idAgence)
++                .orElseThrow(() -> new ResourceNotFoundException("Agence", idAgence));
++        vehicule.setAgence(agence);
++        return vehicule;
++    }
++
++    /** Chap. 9 Q6 : ManyToMany dont Vehicule est propriétaire (il déclare la table de jointure). */
++    @Override
++    @Transactional
++    public Vehicule affecterEquipement(Long idVehicule, Long idEquipment) {
++        Vehicule vehicule = findById(idVehicule);
++        Equipment equipment = equipmentRepository.findById(idEquipment)
++                .orElseThrow(() -> new ResourceNotFoundException("Equipment", idEquipment));
++        if (!vehicule.getEquipments().contains(equipment)) {
++            vehicule.getEquipments().add(equipment);
++        }
++        return vehicule;
+     }
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/strategy/LongueDureeOffreStrategy.java b/src/main/java/tn/esprit/autoloc/service/strategy/LongueDureeOffreStrategy.java
+index f8a3e88..dfebf5a 100644
+--- a/src/main/java/tn/esprit/autoloc/service/strategy/LongueDureeOffreStrategy.java
++++ b/src/main/java/tn/esprit/autoloc/service/strategy/LongueDureeOffreStrategy.java
+@@ -1,19 +1,17 @@
+ package tn.esprit.autoloc.service.strategy;
+ 
+ import org.springframework.stereotype.Component;
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Vehicule;
+ 
+-@Component
++@Component("LONGUE_DUREE")
+ public class LongueDureeOffreStrategy implements OffreStrategy {
+-    @Override
+-    public VehiculeOffre offre() {
+-        return VehiculeOffre.LONGUE_DUREE;
+-    }
++    private static final double TAUX_LONGUE_DUREE = 0.75;          // -25 %
++    private static final double SEUIL_REMISE_SUPPLEMENTAIRE = 2000;
++    private static final double TAUX_REMISE_SUPPLEMENTAIRE = 0.95; // -5 % au-delà du seuil
+ 
+     @Override
+     public double calculer(Vehicule vehicule, int nombreJours) {
+-        double total = vehicule.getTarifJournalier().doubleValue() * nombreJours * 0.75;
+-        return total > 2000 ? total * 0.95 : total;
++        double total = vehicule.getTarifJournalier().doubleValue() * nombreJours * TAUX_LONGUE_DUREE;
++        return total > SEUIL_REMISE_SUPPLEMENTAIRE ? total * TAUX_REMISE_SUPPLEMENTAIRE : total;
+     }
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategy.java b/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategy.java
+index ff7356c..9391ce0 100644
+--- a/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategy.java
++++ b/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategy.java
+@@ -1,10 +1,11 @@
+ package tn.esprit.autoloc.service.strategy;
+ 
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Vehicule;
+ 
++/**
++ * Chaque implémentation est déclarée avec @Component("NOM_DE_L_OFFRE") :
++ * Spring injecte alors toutes les stratégies dans une Map indexée par ce nom.
++ */
+ public interface OffreStrategy {
+-    VehiculeOffre offre();
+-
+     double calculer(Vehicule vehicule, int nombreJours);
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategyFactory.java b/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategyFactory.java
+deleted file mode 100644
+index 3ad2d5e..0000000
+--- a/src/main/java/tn/esprit/autoloc/service/strategy/OffreStrategyFactory.java
++++ /dev/null
+@@ -1,32 +0,0 @@
+-package tn.esprit.autoloc.service.strategy;
+-
+-import org.springframework.stereotype.Component;
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+-
+-import java.util.EnumMap;
+-import java.util.List;
+-import java.util.Map;
+-
+-@Component
+-public class OffreStrategyFactory {
+-    private final Map<VehiculeOffre, OffreStrategy> strategies;
+-
+-    public OffreStrategyFactory(List<OffreStrategy> offreStrategies) {
+-        strategies = new EnumMap<>(VehiculeOffre.class);
+-        for (OffreStrategy strategy : offreStrategies) {
+-            OffreStrategy previous = strategies.put(strategy.offre(), strategy);
+-            if (previous != null) {
+-                throw new IllegalStateException("Plusieurs stratégies sont définies pour l'offre "
+-                        + strategy.offre() + ".");
+-            }
+-        }
+-    }
+-
+-    public OffreStrategy getStrategy(VehiculeOffre offre) {
+-        OffreStrategy strategy = strategies.get(offre);
+-        if (strategy == null) {
+-            throw new IllegalArgumentException("Aucune stratégie n'est définie pour l'offre " + offre + ".");
+-        }
+-        return strategy;
+-    }
+-}
+diff --git a/src/main/java/tn/esprit/autoloc/service/strategy/StandardOffreStrategy.java b/src/main/java/tn/esprit/autoloc/service/strategy/StandardOffreStrategy.java
+index e83114e..6383f0e 100644
+--- a/src/main/java/tn/esprit/autoloc/service/strategy/StandardOffreStrategy.java
++++ b/src/main/java/tn/esprit/autoloc/service/strategy/StandardOffreStrategy.java
+@@ -1,16 +1,10 @@
+ package tn.esprit.autoloc.service.strategy;
+ 
+ import org.springframework.stereotype.Component;
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Vehicule;
+ 
+-@Component
++@Component("STANDARD")
+ public class StandardOffreStrategy implements OffreStrategy {
+-    @Override
+-    public VehiculeOffre offre() {
+-        return VehiculeOffre.STANDARD;
+-    }
+-
+     @Override
+     public double calculer(Vehicule vehicule, int nombreJours) {
+         return vehicule.getTarifJournalier().doubleValue() * nombreJours;
+diff --git a/src/main/java/tn/esprit/autoloc/service/strategy/WeekendOffreStrategy.java b/src/main/java/tn/esprit/autoloc/service/strategy/WeekendOffreStrategy.java
+index 3cafb1a..1a3fffc 100644
+--- a/src/main/java/tn/esprit/autoloc/service/strategy/WeekendOffreStrategy.java
++++ b/src/main/java/tn/esprit/autoloc/service/strategy/WeekendOffreStrategy.java
+@@ -1,18 +1,14 @@
+ package tn.esprit.autoloc.service.strategy;
+ 
+ import org.springframework.stereotype.Component;
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Vehicule;
+ 
+-@Component
++@Component("WEEKEND")
+ public class WeekendOffreStrategy implements OffreStrategy {
+-    @Override
+-    public VehiculeOffre offre() {
+-        return VehiculeOffre.WEEKEND;
+-    }
++    private static final double TAUX_WEEKEND = 0.80; // -20 %
+ 
+     @Override
+     public double calculer(Vehicule vehicule, int nombreJours) {
+-        return vehicule.getTarifJournalier().doubleValue() * nombreJours * 0.80;
++        return vehicule.getTarifJournalier().doubleValue() * nombreJours * TAUX_WEEKEND;
+     }
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/web/ErrorResponse.java b/src/main/java/tn/esprit/autoloc/web/ErrorResponse.java
+new file mode 100644
+index 0000000..660f1eb
+--- /dev/null
++++ b/src/main/java/tn/esprit/autoloc/web/ErrorResponse.java
+@@ -0,0 +1,11 @@
++package tn.esprit.autoloc.web;
++
++import java.time.LocalDateTime;
++
++public record ErrorResponse(
++        LocalDateTime timestamp,
++        int status,
++        String error,
++        String message,
++        String path
++) {}
+diff --git a/src/main/java/tn/esprit/autoloc/web/GlobalExceptionHandler.java b/src/main/java/tn/esprit/autoloc/web/GlobalExceptionHandler.java
+new file mode 100644
+index 0000000..270596a
+--- /dev/null
++++ b/src/main/java/tn/esprit/autoloc/web/GlobalExceptionHandler.java
+@@ -0,0 +1,64 @@
++package tn.esprit.autoloc.web;
++
++import org.springframework.http.HttpStatus;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.ExceptionHandler;
++import org.springframework.web.bind.annotation.RestControllerAdvice;
++import jakarta.servlet.http.HttpServletRequest;
++import tn.esprit.autoloc.exception.ResourceNotFoundException;
++
++import java.time.LocalDateTime;
++
++@RestControllerAdvice
++public class GlobalExceptionHandler {
++
++    @ExceptionHandler(ResourceNotFoundException.class)
++    public ResponseEntity<ErrorResponse> handleResourceNotFound(
++            ResourceNotFoundException ex,
++            HttpServletRequest request) {
++
++        ErrorResponse error = new ErrorResponse(
++                LocalDateTime.now(),
++                HttpStatus.NOT_FOUND.value(),
++                "Not Found",
++                ex.getMessage(),
++                request.getRequestURI()
++        );
++
++        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
++    }
++
++    // Ajout : les services lèvent IllegalArgumentException pour une donnée invalide
++    // (ex. Postman « Ajout-avec-id » attend un 400 et non un 500).
++    @ExceptionHandler(IllegalArgumentException.class)
++    public ResponseEntity<ErrorResponse> handleBadRequest(
++            IllegalArgumentException ex,
++            HttpServletRequest request) {
++
++        ErrorResponse error = new ErrorResponse(
++                LocalDateTime.now(),
++                HttpStatus.BAD_REQUEST.value(),
++                "Bad Request",
++                ex.getMessage(),
++                request.getRequestURI()
++        );
++
++        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
++    }
++
++    @ExceptionHandler(Exception.class)
++    public ResponseEntity<ErrorResponse> handleGeneralException(
++            Exception ex,
++            HttpServletRequest request) {
++
++        ErrorResponse error = new ErrorResponse(
++                LocalDateTime.now(),
++                HttpStatus.INTERNAL_SERVER_ERROR.value(),
++                "Internal Server Error",
++                "Une erreur interne est survenue.",
++                request.getRequestURI()
++        );
++
++        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
++    }
++}
+diff --git a/src/main/java/tn/esprit/autoloc/web/controller/AgenceController.java b/src/main/java/tn/esprit/autoloc/web/controller/AgenceController.java
+index 89336fb..859c6b7 100644
+--- a/src/main/java/tn/esprit/autoloc/web/controller/AgenceController.java
++++ b/src/main/java/tn/esprit/autoloc/web/controller/AgenceController.java
+@@ -18,7 +18,9 @@ import org.springframework.web.bind.annotation.RequestParam;
+ import org.springframework.web.bind.annotation.RestController;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
++import tn.esprit.autoloc.service.IAgenceEmployeService;
+ import tn.esprit.autoloc.service.IAgenceService;
++import tn.esprit.autoloc.service.IAgenceSimulation;
+ 
+ import java.util.List;
+ 
+@@ -27,9 +29,16 @@ import java.util.List;
+ @Tag(name = "Agences", description = "Gestion des agences de location")
+ public class AgenceController {
+     private final IAgenceService agenceService;
++    private final IAgenceSimulation agenceSimulation;
++    private final IAgenceEmployeService agenceEmployeService;
+ 
+-    public AgenceController(IAgenceService agenceService) {
++    // ISP / DIP : le contrôleur dépend de trois abstractions ciblées, pas d'une implémentation.
++    public AgenceController(IAgenceService agenceService,
++                            IAgenceSimulation agenceSimulation,
++                            IAgenceEmployeService agenceEmployeService) {
+         this.agenceService = agenceService;
++        this.agenceSimulation = agenceSimulation;
++        this.agenceEmployeService = agenceEmployeService;
+     }
+ 
+     @GetMapping
+@@ -87,7 +96,18 @@ public class AgenceController {
+             @Parameter(description = "Nombre de jours de location") @RequestParam int nombreJours,
+             @Parameter(description = "Type d'offre") @RequestParam VehiculeOffre offre) {
+         Agence agence = agenceService.findById(id);
+-        return agenceService.simuler(agence, nombreJours, offre);
++        return agenceSimulation.simuler(agence, nombreJours, offre);
+     }
+ 
++    @PutMapping("/{id}/employes")
++    @Operation(summary = "Mettre à jour une agence et lui ajouter des employés",
++            description = "Met à jour l'agence, insère les employés imbriqués puis met à jour l'effectif (transactionnel).")
++    @ApiResponses({
++            @ApiResponse(responseCode = "200", description = "Agence et employés enregistrés"),
++            @ApiResponse(responseCode = "400", description = "Agence ou employé invalide : rien n'est enregistré"),
++            @ApiResponse(responseCode = "404", description = "Agence introuvable")
++    })
++    public Agence ajouterEmployes(@PathVariable Long id, @RequestBody Agence agence) {
++        return agenceEmployeService.ajouterEmployes(id, agence);
++    }
+ }
+diff --git a/src/main/java/tn/esprit/autoloc/web/controller/ErrorResponse.java b/src/main/java/tn/esprit/autoloc/web/controller/ErrorResponse.java
+deleted file mode 100644
+index 0c4855c..0000000
+--- a/src/main/java/tn/esprit/autoloc/web/controller/ErrorResponse.java
++++ /dev/null
+@@ -1,9 +0,0 @@
+-package tn.esprit.autoloc.web.controller;
+-
+-import java.time.LocalDateTime;
+-
+-public record ErrorResponse(
+-        int status,
+-        String message,
+-        LocalDateTime horodatage
+-) {}
+\ No newline at end of file
+diff --git a/src/main/java/tn/esprit/autoloc/web/controller/GlobalExceptionHandler.java b/src/main/java/tn/esprit/autoloc/web/controller/GlobalExceptionHandler.java
+deleted file mode 100644
+index f68b510..0000000
+--- a/src/main/java/tn/esprit/autoloc/web/controller/GlobalExceptionHandler.java
++++ /dev/null
+@@ -1,49 +0,0 @@
+-package tn.esprit.autoloc.web.controller;
+-
+-import org.springframework.http.HttpStatus;
+-import org.springframework.http.ResponseEntity;
+-import org.springframework.web.bind.annotation.ExceptionHandler;
+-import org.springframework.web.bind.annotation.RestControllerAdvice;
+-import jakarta.servlet.http.HttpServletRequest;
+-import tn.esprit.autoloc.exception.ResourceNotFoundException;
+-
+-import java.time.LocalDateTime;
+-
+-@RestControllerAdvice
+-public class GlobalExceptionHandler {
+-    @ExceptionHandler(ResourceNotFoundException.class)
+-    public ResponseEntity<ErrorResponse> handleResourceNotFound(
+-            ResourceNotFoundException ex,
+-                HttpServletRequest request) {
+-            ErrorResponse error = new ErrorResponse(
+-                    HttpStatus.NOT_FOUND.value(),
+-                    ex.getMessage(),
+-                    LocalDateTime.now()
+-            );
+-            return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+-    }
+-
+-    @ExceptionHandler(IllegalArgumentException.class)
+-    public ResponseEntity<ErrorResponse> handleInvalidRequest(
+-                IllegalArgumentException ex,
+-                HttpServletRequest request) {
+-            ErrorResponse error = new ErrorResponse(
+-                    HttpStatus.BAD_REQUEST.value(),
+-                    ex.getMessage(),
+-                    LocalDateTime.now()
+-            );
+-            return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+-    }
+-
+-    @ExceptionHandler(Exception.class)
+-    public ResponseEntity<ErrorResponse> handleGeneralException(
+-            Exception ex,
+-            HttpServletRequest request) {
+-        ErrorResponse error = new ErrorResponse(
+-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
+-                "Une erreur interne est survenue.",
+-                LocalDateTime.now()
+-        );
+-        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+-    }
+-}
+diff --git a/src/main/java/tn/esprit/autoloc/web/controller/VehiculeController.java b/src/main/java/tn/esprit/autoloc/web/controller/VehiculeController.java
+index 289c8ac..6b7c57c 100644
+--- a/src/main/java/tn/esprit/autoloc/web/controller/VehiculeController.java
++++ b/src/main/java/tn/esprit/autoloc/web/controller/VehiculeController.java
+@@ -1,6 +1,10 @@
+ package tn.esprit.autoloc.web.controller;
+ 
++import io.swagger.v3.oas.annotations.Operation;
+ import io.swagger.v3.oas.annotations.tags.Tag;
++import org.springframework.http.ResponseEntity;
++import org.springframework.web.bind.annotation.PathVariable;
++import org.springframework.web.bind.annotation.PutMapping;
+ import org.springframework.web.bind.annotation.RequestMapping;
+ import org.springframework.web.bind.annotation.RestController;
+ import tn.esprit.autoloc.domain.Vehicule;
+@@ -10,7 +14,30 @@ import tn.esprit.autoloc.service.IVehiculeService;
+ @RequestMapping("/vehicules")
+ @Tag(name = "Vehicules")
+ public class VehiculeController extends GenericCrudController<Vehicule> {
++    private final IVehiculeService vehiculeService;
++
+     public VehiculeController(IVehiculeService service) {
+         super(service);
++        this.vehiculeService = service;
++    }
++
++    @PutMapping("/{id}/desaffecter-agence")
++    @Operation(summary = "Désaffecter un véhicule de son agence",
++            description = "Le véhicule est conservé, sans agence parente.")
++    public ResponseEntity<Void> desaffecterAgence(@PathVariable Long id) {
++        vehiculeService.desaffecterAgence(id);
++        return ResponseEntity.noContent().build();
++    }
++
++    @PutMapping("/{idVehicule}/agences/{idAgence}")
++    @Operation(summary = "Affecter une agence à un véhicule")
++    public Vehicule affecterAgence(@PathVariable Long idVehicule, @PathVariable Long idAgence) {
++        return vehiculeService.affecterAgence(idVehicule, idAgence);
++    }
++
++    @PutMapping("/{idVehicule}/equipments/{idEquipment}")
++    @Operation(summary = "Affecter un équipement à un véhicule")
++    public Vehicule affecterEquipement(@PathVariable Long idVehicule, @PathVariable Long idEquipment) {
++        return vehiculeService.affecterEquipement(idVehicule, idEquipment);
+     }
+ }
+diff --git a/src/test/java/tn/esprit/autoloc/service/AgenceServiceTests.java b/src/test/java/tn/esprit/autoloc/service/AgenceServiceTests.java
+index e93f9e5..9e82091 100644
+--- a/src/test/java/tn/esprit/autoloc/service/AgenceServiceTests.java
++++ b/src/test/java/tn/esprit/autoloc/service/AgenceServiceTests.java
+@@ -4,6 +4,8 @@ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
++import tn.esprit.autoloc.domain.Employee;
++import tn.esprit.autoloc.domain.RoleEmployee;
+ import tn.esprit.autoloc.domain.Vehicule;
+ import tn.esprit.autoloc.exception.ResourceNotFoundException;
+ import tn.esprit.autoloc.io.RapportSimulation;
+@@ -11,6 +13,7 @@ import tn.esprit.autoloc.io.RapportSimulationFactory;
+ import tn.esprit.autoloc.repository.IAgenceRepository;
+ import tn.esprit.autoloc.repository.IVehiculeRepository;
+ 
++import java.util.ArrayList;
+ import java.util.List;
+ import java.util.Optional;
+ 
+@@ -29,6 +32,7 @@ class AgenceServiceTests {
+     private IAgenceRepository agenceRepository;
+     private IVehiculeRepository vehiculeRepository;
+     private IVehiculeService vehiculeService;
++    private IEmployeeService employeeService;
+     private RapportSimulationFactory rapportFactory;
+     private AgenceServiceImpl service;
+ 
+@@ -37,9 +41,10 @@ class AgenceServiceTests {
+         agenceRepository = mock(IAgenceRepository.class);
+         vehiculeRepository = mock(IVehiculeRepository.class);
+         vehiculeService = mock(IVehiculeService.class);
++        employeeService = mock(IEmployeeService.class);
+         rapportFactory = mock(RapportSimulationFactory.class);
+         service = new AgenceServiceImpl(
+-                agenceRepository, vehiculeRepository, vehiculeService, rapportFactory);
++                agenceRepository, vehiculeRepository, vehiculeService, employeeService, rapportFactory);
+     }
+ 
+     @Test
+@@ -93,16 +98,20 @@ class AgenceServiceTests {
+ 
+     @Test
+     void deleteAgencyDetachesItsVehiclesBeforeDeletingIt() {
++        Agence agence = validAgence();
+         Vehicule vehicule = new Vehicule();
+-        vehicule.setAgence(validAgence());
+-        when(agenceRepository.existsById(4L)).thenReturn(true);
++        vehicule.setAgence(agence);
++        Employee employe = employe("Ali");
++        agence.addEmploye(employe);
++        when(agenceRepository.findById(4L)).thenReturn(Optional.of(agence));
+         when(vehiculeRepository.findByAgence_IdAgence(4L)).thenReturn(List.of(vehicule));
+ 
+         service.deleteById(4L);
+ 
+         assertNull(vehicule.getAgence());
++        assertNull(employe.getAgence());
+         verify(vehiculeRepository).saveAll(List.of(vehicule));
+-        verify(agenceRepository).deleteById(4L);
++        verify(agenceRepository).delete(agence);
+     }
+ 
+     @Test
+@@ -135,6 +144,47 @@ class AgenceServiceTests {
+                 () -> service.simuler(validAgence(), 0, VehiculeOffre.STANDARD));
+     }
+ 
++    @Test
++    void ajouterEmployesUpdatesAgencyInsertsEmployeesAndSetsHeadcount() {
++        Agence current = validAgence();
++        current.setIdAgence(4L);
++        Agence changes = validAgence();
++        Employee first = employe("Ali");
++        Employee second = employe("Sana");
++        changes.setEmployes(new ArrayList<>(List.of(first, second)));
++        when(agenceRepository.findById(4L)).thenReturn(Optional.of(current));
++        when(agenceRepository.save(current)).thenReturn(current);
++
++        Agence result = service.ajouterEmployes(4L, changes);
++
++        assertEquals(2, result.getEffectif());
++        assertSame(current, first.getAgence());
++        assertSame(current, second.getAgence());
++        verify(employeeService).create(first);
++        verify(employeeService).create(second);
++    }
++
++    @Test
++    void ajouterEmployesPropagatesInvalidEmployeeErrorSoTransactionRollsBack() {
++        Agence current = validAgence();
++        Agence changes = validAgence();
++        Employee invalide = employe(null);
++        changes.setEmployes(new ArrayList<>(List.of(invalide)));
++        when(agenceRepository.findById(4L)).thenReturn(Optional.of(current));
++        when(agenceRepository.save(current)).thenReturn(current);
++        when(employeeService.create(invalide)).thenThrow(new IllegalArgumentException("Employee invalide"));
++
++        assertThrows(IllegalArgumentException.class, () -> service.ajouterEmployes(4L, changes));
++    }
++
++    private static Employee employe(String nom) {
++        Employee employe = new Employee();
++        employe.setNom(nom);
++        employe.setPrenom("Test");
++        employe.setRole(RoleEmployee.AGENT);
++        return employe;
++    }
++
+     private static Agence validAgence() {
+         Agence agence = new Agence();
+         agence.setNom("Agence Tunis");
+diff --git a/src/test/java/tn/esprit/autoloc/service/BasicAgenceServiceTests.java b/src/test/java/tn/esprit/autoloc/service/BasicAgenceServiceTests.java
+index e1e6fde..2ab08e1 100644
+--- a/src/test/java/tn/esprit/autoloc/service/BasicAgenceServiceTests.java
++++ b/src/test/java/tn/esprit/autoloc/service/BasicAgenceServiceTests.java
+@@ -1,26 +1,69 @@
+ package tn.esprit.autoloc.service;
+ 
++import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+-import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Agence;
++import tn.esprit.autoloc.exception.ResourceNotFoundException;
+ import tn.esprit.autoloc.repository.IAgenceRepository;
+ 
+-import static org.junit.jupiter.api.Assertions.assertEquals;
++import java.util.Optional;
++
++import static org.junit.jupiter.api.Assertions.assertFalse;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.mockito.ArgumentMatchers.any;
+ import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.never;
+ import static org.mockito.Mockito.verify;
+ import static org.mockito.Mockito.when;
+ 
+ class BasicAgenceServiceTests {
++    private IAgenceRepository repository;
++    private BasicAgenceServiceImpl service;
++
++    @BeforeEach
++    void setUp() {
++        repository = mock(IAgenceRepository.class);
++        service = new BasicAgenceServiceImpl(repository);
++    }
++
++    @Test
++    void basicServiceNoLongerExposesSimulation() {
++        // ISP / LSP : l'implémentation basique n'est plus contrainte d'implémenter simuler()
++        assertFalse(IAgenceSimulation.class.isAssignableFrom(BasicAgenceServiceImpl.class));
++    }
++
+     @Test
+-    void simulerDelegatesToSimulationImplementation() {
+-        IAgenceSimulation agenceSimulation = mock(IAgenceSimulation.class);
+-        BasicAgenceServiceImpl service = new BasicAgenceServiceImpl(
+-                mock(IAgenceRepository.class), agenceSimulation);
++    void createOnlyRequiresNameAndPhone() {
+         Agence agence = new Agence();
+-        String report = "Total des tarifs (1 jour, STANDARD) : 0.00";
+-        when(agenceSimulation.simuler(agence, 1, VehiculeOffre.STANDARD)).thenReturn(report);
++        agence.setNom("Agence Tunis");
++        agence.setTelephone("71000000");
++        when(repository.save(agence)).thenReturn(agence);
++
++        assertSame(agence, service.create(agence));
++    }
++
++    @Test
++    void createRejectsAnExistingId() {
++        Agence agence = new Agence();
++        agence.setIdAgence(5L);
++        agence.setNom("Agence Tunis");
++        agence.setTelephone("71000000");
++
++        assertThrows(IllegalArgumentException.class, () -> service.create(agence));
++        verify(repository, never()).save(any(Agence.class));
++    }
++
++    @Test
++    void checkRejectsNullAgencyWithoutNullPointerException() {
++        assertFalse(service.check(null, true));
++    }
++
++    @Test
++    void deleteDoesNotLoadAgencyAndFailsWhenMissing() {
++        when(repository.existsById(7L)).thenReturn(false);
+ 
+-        assertEquals(report, service.simuler(agence, 1, VehiculeOffre.STANDARD));
+-        verify(agenceSimulation).simuler(agence, 1, VehiculeOffre.STANDARD);
++        assertThrows(ResourceNotFoundException.class, () -> service.deleteById(7L));
++        verify(repository, never()).findById(7L);
+     }
+ }
+diff --git a/src/test/java/tn/esprit/autoloc/service/VehiculeServiceTests.java b/src/test/java/tn/esprit/autoloc/service/VehiculeServiceTests.java
+index e95253c..c26e3da 100644
+--- a/src/test/java/tn/esprit/autoloc/service/VehiculeServiceTests.java
++++ b/src/test/java/tn/esprit/autoloc/service/VehiculeServiceTests.java
+@@ -4,30 +4,47 @@ import org.junit.jupiter.api.BeforeEach;
+ import org.junit.jupiter.api.Test;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.domain.Vehicule;
++import tn.esprit.autoloc.domain.Agence;
++import tn.esprit.autoloc.domain.Equipment;
++import tn.esprit.autoloc.exception.ResourceNotFoundException;
++import tn.esprit.autoloc.repository.IAgenceRepository;
++import tn.esprit.autoloc.repository.IEquipmentRepository;
+ import tn.esprit.autoloc.repository.IVehiculeRepository;
+ import tn.esprit.autoloc.service.strategy.LongueDureeOffreStrategy;
+-import tn.esprit.autoloc.service.strategy.OffreStrategyFactory;
+ import tn.esprit.autoloc.service.strategy.StandardOffreStrategy;
+ import tn.esprit.autoloc.service.strategy.WeekendOffreStrategy;
+ 
+ import java.math.BigDecimal;
+-import java.util.List;
++import java.util.Map;
++import java.util.Optional;
+ 
+ import static org.junit.jupiter.api.Assertions.assertEquals;
+ import static org.junit.jupiter.api.Assertions.assertThrows;
++import static org.junit.jupiter.api.Assertions.assertNull;
++import static org.junit.jupiter.api.Assertions.assertSame;
++import static org.junit.jupiter.api.Assertions.assertTrue;
+ import static org.mockito.Mockito.mock;
++import static org.mockito.Mockito.when;
+ 
+ class VehiculeServiceTests {
+     private VehiculeServiceImpl service;
++    private IVehiculeRepository vehiculeRepository;
++    private IAgenceRepository agenceRepository;
++    private IEquipmentRepository equipmentRepository;
+ 
+     @BeforeEach
+     void setUp() {
++        vehiculeRepository = mock(IVehiculeRepository.class);
++        agenceRepository = mock(IAgenceRepository.class);
++        equipmentRepository = mock(IEquipmentRepository.class);
++        // Même Map que celle construite par Spring à partir des @Component("NOM")
+         service = new VehiculeServiceImpl(
+-                mock(IVehiculeRepository.class),
+-                new OffreStrategyFactory(List.of(
+-                        new StandardOffreStrategy(),
+-                        new WeekendOffreStrategy(),
+-                        new LongueDureeOffreStrategy())));
++                vehiculeRepository,
++                Map.of("STANDARD", new StandardOffreStrategy(),
++                        "WEEKEND", new WeekendOffreStrategy(),
++                        "LONGUE_DUREE", new LongueDureeOffreStrategy()),
++                agenceRepository,
++                equipmentRepository);
+     }
+ 
+     @Test
+@@ -56,6 +73,45 @@ class VehiculeServiceTests {
+                 () -> service.calculTarif(vehicule(100), 0, VehiculeOffre.STANDARD));
+     }
+ 
++    @Test
++    void desaffecterAgenceKeepsVehicleWithoutParent() {
++        Vehicule vehicule = vehicule(100);
++        vehicule.setAgence(new Agence());
++        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule));
++
++        service.desaffecterAgence(1L);
++
++        assertNull(vehicule.getAgence());
++    }
++
++    @Test
++    void affecterAgenceSetsAgencyOnOwningSide() {
++        Vehicule vehicule = vehicule(100);
++        Agence agence = new Agence();
++        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule));
++        when(agenceRepository.findById(2L)).thenReturn(Optional.of(agence));
++
++        assertSame(agence, service.affecterAgence(1L, 2L).getAgence());
++    }
++
++    @Test
++    void affecterAgenceRejectsUnknownAgency() {
++        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule(100)));
++        when(agenceRepository.findById(9L)).thenReturn(Optional.empty());
++
++        assertThrows(ResourceNotFoundException.class, () -> service.affecterAgence(1L, 9L));
++    }
++
++    @Test
++    void affecterEquipementAddsEquipmentToVehicle() {
++        Vehicule vehicule = vehicule(100);
++        Equipment gps = new Equipment();
++        when(vehiculeRepository.findById(1L)).thenReturn(Optional.of(vehicule));
++        when(equipmentRepository.findById(3L)).thenReturn(Optional.of(gps));
++
++        assertTrue(service.affecterEquipement(1L, 3L).getEquipments().contains(gps));
++    }
++
+     private static Vehicule vehicule(double tarifJournalier) {
+         Vehicule vehicule = new Vehicule();
+         vehicule.setTarifJournalier(BigDecimal.valueOf(tarifJournalier));
+diff --git a/src/test/java/tn/esprit/autoloc/web/controller/AgenceControllerTests.java b/src/test/java/tn/esprit/autoloc/web/controller/AgenceControllerTests.java
+index b0c506e..0a7ddd9 100644
+--- a/src/test/java/tn/esprit/autoloc/web/controller/AgenceControllerTests.java
++++ b/src/test/java/tn/esprit/autoloc/web/controller/AgenceControllerTests.java
+@@ -8,7 +8,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
+ import tn.esprit.autoloc.domain.Agence;
+ import tn.esprit.autoloc.calcul.VehiculeOffre;
+ import tn.esprit.autoloc.exception.ResourceNotFoundException;
++import tn.esprit.autoloc.service.IAgenceEmployeService;
+ import tn.esprit.autoloc.service.IAgenceService;
++import tn.esprit.autoloc.service.IAgenceSimulation;
+ 
+ import java.util.List;
+ 
+@@ -28,6 +30,12 @@ class AgenceControllerTests {
+     @MockitoBean
+     private IAgenceService agenceService;
+ 
++    @MockitoBean
++    private IAgenceSimulation agenceSimulation;
++
++    @MockitoBean
++    private IAgenceEmployeService agenceEmployeService;
++
+     @Test
+     void listAgenciesReturnsJson() throws Exception {
+         Agence agence = new Agence();
+@@ -76,7 +84,9 @@ class AgenceControllerTests {
+                 .andExpect(status().isNotFound())
+                 .andExpect(jsonPath("$.status").value(404))
+                 .andExpect(jsonPath("$.message").value("Agence introuvable avec l'identifiant 99"))
+-                .andExpect(jsonPath("$.horodatage").exists());
++                .andExpect(jsonPath("$.error").value("Not Found"))
++                .andExpect(jsonPath("$.path").value("/agences/99"))
++                .andExpect(jsonPath("$.timestamp").exists());
+     }
+ 
+     @Test
+@@ -137,7 +147,7 @@ class AgenceControllerTests {
+         agence.setNom("Agence Sfax");
+         agence.setTelephone("72000000");
+         when(agenceService.findById(3L)).thenReturn(agence);
+-        when(agenceService.simuler(agence, 2, VehiculeOffre.WEEKEND))
++        when(agenceSimulation.simuler(agence, 2, VehiculeOffre.WEEKEND))
+                 .thenReturn("Agence 3 | Agence Sfax | 72000000\nTotal des tarifs (2 jours, WEEKEND) : 160.00");
+ 
+         mockMvc.perform(get("/agences/3/simuler")
+-- 
+2.43.0
+

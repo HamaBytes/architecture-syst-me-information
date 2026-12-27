@@ -157,7 +157,7 @@ api "http://localhost:8090/api/vehicules/tarif?min=abc"
 
 ---
 
-## 4. Véhicule par immatriculation (JPQL) — `GET /vehicules/immatriculation/{immatriculation}`
+## 4. Véhicule par immatriculation (JPQL) — `GET /vehicules/immatriculation/{immatriculation}` (question 10)
 
 Les espaces de l'immatriculation s'écrivent `%20` dans l'URL. Données : `seed.sql`.
 
@@ -171,7 +171,7 @@ api "http://localhost:8090/api/vehicules/immatriculation/999%20TU%209999"
 
 ---
 
-## 5. Véhicules dont l'effectif de l'agence est >= min (JPQL) — `GET /vehicules/effectif-agence?min=...`
+## 5. Véhicules dont l'effectif de l'agence est >= min (JPQL) — `GET /vehicules/effectif-agence?min=...` (question 11)
 
 Données `seed.sql` : Clio → Agence Unique (3), 508 → Agence Lac (5), Sportage → Agence Port (10).
 
@@ -187,6 +187,26 @@ api "http://localhost:8090/api/vehicules/effectif-agence?min=100"
 
 # paramètre min absent — actuellement 500
 api "http://localhost:8090/api/vehicules/effectif-agence"
+```
+
+---
+
+## 6. Liste des marques (JPQL) — `GET /vehicules/marques` (question 12)
+
+```bash
+# attendu 200 : ["Kia","Peugeot","Renault"] (sans doublon, ordre alphabétique) + les marques des autres véhicules de la base
+api "http://localhost:8090/api/vehicules/marques"
+```
+
+---
+
+## 7. Véhicules au tarif supérieur à la moyenne (JPQL) — `GET /vehicules/tarif-superieur-moyenne` (question 13)
+
+Données `seed.sql` seules : moyenne = (80 + 150 + 200) / 3 = 143,33.
+
+```bash
+# attendu 200 : Sportage (200) puis 508 (150), pas la Clio (80)
+api "http://localhost:8090/api/vehicules/tarif-superieur-moyenne"
 ```
 
 ---

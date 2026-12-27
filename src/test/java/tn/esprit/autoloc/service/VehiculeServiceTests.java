@@ -15,6 +15,7 @@ import tn.esprit.autoloc.service.strategy.StandardOffreStrategy;
 import tn.esprit.autoloc.service.strategy.WeekendOffreStrategy;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -111,6 +112,49 @@ class VehiculeServiceTests {
         when(equipmentRepository.findById(3L)).thenReturn(Optional.of(gps));
 
         assertTrue(service.affecterEquipement(1L, 3L).getEquipments().contains(gps));
+    }
+
+    // Question 10
+    @Test
+    void findByImmatriculationReturnsVehicle() {
+        Vehicule vehicule = vehicule(100);
+        when(vehiculeRepository.findByImmatriculation("123TU4567")).thenReturn(Optional.of(vehicule));
+
+        assertSame(vehicule, service.findByImmatriculation("123TU4567"));
+    }
+
+    // Question 10
+    @Test
+    void findByImmatriculationThrowsWhenMissing() {
+        when(vehiculeRepository.findByImmatriculation("000TU0000")).thenReturn(Optional.empty());
+
+        assertThrows(ResourceNotFoundException.class, () -> service.findByImmatriculation("000TU0000"));
+    }
+
+    // Question 11
+    @Test
+    void findByEffectifAgenceMinDelegatesToRepository() {
+        Vehicule vehicule = vehicule(100);
+        when(vehiculeRepository.findByEffectifAgenceMin(5)).thenReturn(List.of(vehicule));
+
+        assertEquals(List.of(vehicule), service.findByEffectifAgenceMin(5));
+    }
+
+    // Question 12
+    @Test
+    void findMarquesDelegatesToRepository() {
+        when(vehiculeRepository.findMarques()).thenReturn(List.of("Kia", "Peugeot"));
+
+        assertEquals(List.of("Kia", "Peugeot"), service.findMarques());
+    }
+
+    // Question 13
+    @Test
+    void findTarifSuperieurMoyenneDelegatesToRepository() {
+        List<Vehicule> vehicules = List.of(vehicule(200), vehicule(150));
+        when(vehiculeRepository.findTarifSuperieurMoyenne()).thenReturn(vehicules);
+
+        assertEquals(vehicules, service.findTarifSuperieurMoyenne());
     }
 
     private static Vehicule vehicule(double tarifJournalier) {

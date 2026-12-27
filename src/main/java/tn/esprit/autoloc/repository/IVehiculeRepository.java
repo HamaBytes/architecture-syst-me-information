@@ -20,4 +20,11 @@ public interface IVehiculeRepository extends JpaRepository<Vehicule, Long> {
     @Query("SELECT v FROM Vehicule v WHERE v.agence.effectif >= :effectif")
     List<Vehicule> findByEffectifAgenceMin(@Param("effectif") Integer effectif);
 
+    @Query("SELECT DISTINCT v.marque FROM Vehicule v ORDER BY v.marque")
+    List<String> findMarques();
+
+    @Query("SELECT v FROM Vehicule v WHERE v.tarifJournalier > "
+            + "(SELECT AVG(v2.tarifJournalier) FROM Vehicule v2) ORDER BY v.tarifJournalier DESC")
+    List<Vehicule> findTarifSuperieurMoyenne();
+
 }

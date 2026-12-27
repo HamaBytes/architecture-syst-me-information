@@ -70,4 +70,18 @@ public class VehiculeController extends GenericCrudController<Vehicule, Vehicule
     public List<VehiculeDto> findByEffectifAgenceMin(@RequestParam Integer min) {
         return vehiculeMapper.toDtoList(vehiculeService.findByEffectifAgenceMin(min));
     }
+
+    // GET /api/vehicules/marques
+    @GetMapping("/marques")
+    @Operation(summary = "Liste des marques, sans doublon (JPQL)")
+    public List<String> findMarques() {
+        return vehiculeService.findMarques();
+    }
+
+    // GET /api/vehicules/tarif-superieur-moyenne
+    @GetMapping("/tarif-superieur-moyenne")
+    @Operation(summary = "Véhicules dont le tarif journalier est > à la moyenne, du plus cher au moins cher (JPQL)")
+    public List<VehiculeDto> findTarifSuperieurMoyenne() {
+        return vehiculeMapper.toDtoList(vehiculeService.findTarifSuperieurMoyenne());
+    }
 }

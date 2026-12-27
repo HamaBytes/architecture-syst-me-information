@@ -139,4 +139,14 @@ public class VehiculeServiceImpl extends GenericServiceImpl<Vehicule, Long> impl
     public List<Vehicule> findByEffectifAgenceMin(Integer effectif) {
         return ((IVehiculeRepository) repository).findByEffectifAgenceMin(effectif);
     }
+
+    @Override
+    public List<String> findMarques() {
+        return ((IVehiculeRepository) repository).findMarques();
+    }
+
+    @Override
+    public List<Vehicule> findTarifSuperieurMoyenne() {
+        return ((IVehiculeRepository) repository).findTarifSuperieurMoyenne();
+    }
 }
